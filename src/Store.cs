@@ -37,6 +37,8 @@ namespace Zhaoxi
         [DataMember(EmitDefaultValue=false)] public bool NoMarker;
         [DataMember(EmitDefaultValue=false)] public int Theme;
         [DataMember(EmitDefaultValue=false)] public int Transparency;
+        [DataMember(EmitDefaultValue=false)] public int WindowWidth;
+        [DataMember(EmitDefaultValue=false)] public int WindowHeight;
         [DataMember] public string Draft = "";
         [DataMember] public string IdeaDraft = "";
         [DataMember] public List<Occasion> Occasions = new List<Occasion>();

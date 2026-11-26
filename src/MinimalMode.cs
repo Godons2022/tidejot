@@ -1,6 +1,8 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Zhaoxi
 {
@@ -18,6 +20,134 @@ namespace Zhaoxi
             restore.Click+=(s,e)=>SetMinimal(false);
             rows.SizeChanged+=(s,e)=>{if (book.Minimal) FitMinimalHeight();};
             Window.SizeChanged+=(s,e)=>{if (hwnd!=IntPtr.Zero) Desktop.Round(hwnd);};
+            WireResize(Get<Border>("ResizeLeft"),true);
+            WireResize(Get<Border>("ResizeRight"),false);
+            WireHeightResize(Get<Border>("ResizeTop"),true);
+            WireHeightResize(Get<Border>("ResizeBottom"),false);
+            WireCornerResize(Get<Border>("ResizeTopLeft"),true,true);
+            WireCornerResize(Get<Border>("ResizeTopRight"),false,true);
+            WireCornerResize(Get<Border>("ResizeBottomLeft"),true,false);
+            WireCornerResize(Get<Border>("ResizeBottomRight"),false,false);
+        }
+        private void WireCornerResize(Border corner,bool left,bool top)
+        {
+            Desktop.Point start=new Desktop.Point();
+            Desktop.Rect original=new Desktop.Rect();
+            double initialWidth=0,initialHeight=0,scaleX=1,scaleY=1;
+            corner.MouseLeftButtonDown+=(s,e)=>{
+                if(book.Minimal || book.Locked || Get<Grid>("FormLayer").IsVisible || hwnd==IntPtr.Zero)return;
+                CloseFlyout();EndEdit(true);CancelDrag();
+                if(!Desktop.GetCursorPos(out start) || !Desktop.GetWindowRect(hwnd,out original))return;
+                var source=PresentationSource.FromVisual(Window);
+                if(source!=null){scaleX=source.CompositionTarget.TransformToDevice.M11;scaleY=source.CompositionTarget.TransformToDevice.M22;}
+                initialWidth=Window.Width;initialHeight=Window.Height;
+                corner.CaptureMouse();e.Handled=true;
+            };
+            corner.MouseMove+=(s,e)=>{
+                if(!corner.IsMouseCaptured || e.LeftButton!=MouseButtonState.Pressed)return;
+                Desktop.Point current;
+                if(!Desktop.GetCursorPos(out current))return;
+                var area=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(original.Left,original.Top)).WorkingArea;
+                double maxWidth=Math.Max(360,Math.Min(480,(left ? original.Right-area.Left : area.Right-original.Left)/scaleX));
+                double maxHeight=Math.Max(350,Math.Min(650,(top ? original.Bottom-area.Top : area.Bottom-original.Top)/scaleY));
+                Window.Width=Math.Max(360,Math.Min(maxWidth,initialWidth+(current.X-start.X)/scaleX*(left ? -1 : 1)));
+                Window.Height=Math.Max(350,Math.Min(maxHeight,initialHeight+(current.Y-start.Y)/scaleY*(top ? -1 : 1)));
+                Window.UpdateLayout();
+                int x=left ? original.Right-(int)Math.Round(Window.Width*scaleX) : original.Left;
+                int y=top ? original.Bottom-(int)Math.Round(Window.Height*scaleY) : original.Top;
+                if(left || top)Desktop.Move(hwnd,x,y);
+                e.Handled=true;
+            };
+            corner.LostMouseCapture+=(s,e)=>{
+                if(Math.Abs(Window.Width-initialWidth)<.5 && Math.Abs(Window.Height-initialHeight)<.5)return;
+                book.WindowWidth=(int)Math.Round(Window.Width);
+                basicHeight=Window.Height;book.WindowHeight=(int)Math.Round(basicHeight);
+                Desktop.Rect bounds;
+                if(Desktop.GetWindowRect(hwnd,out bounds)){book.Positioned=true;book.X=bounds.Left;book.Y=bounds.Top;}
+                Changed();
+            };
+            corner.MouseLeftButtonUp+=(s,e)=>{
+                if(!corner.IsMouseCaptured)return;
+                corner.ReleaseMouseCapture();e.Handled=true;
+            };
+        }
+        private void WireHeightResize(Border edge,bool top)
+        {
+            Desktop.Point start=new Desktop.Point();
+            Desktop.Rect original=new Desktop.Rect();
+            double initialHeight=0,scale=1;
+            edge.MouseLeftButtonDown+=(s,e)=>{
+                if(book.Minimal || book.Locked || Get<Grid>("FormLayer").IsVisible || hwnd==IntPtr.Zero)return;
+                CloseFlyout();EndEdit(true);CancelDrag();
+                if(!Desktop.GetCursorPos(out start) || !Desktop.GetWindowRect(hwnd,out original))return;
+                var source=PresentationSource.FromVisual(Window);
+                scale=source==null ? 1 : source.CompositionTarget.TransformToDevice.M22;
+                initialHeight=Window.Height;
+                edge.CaptureMouse();e.Handled=true;
+            };
+            edge.MouseMove+=(s,e)=>{
+                if(!edge.IsMouseCaptured || e.LeftButton!=MouseButtonState.Pressed)return;
+                Desktop.Point current;
+                if(!Desktop.GetCursorPos(out current))return;
+                var area=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(original.Left,original.Top)).WorkingArea;
+                double available=top ? (original.Bottom-area.Top)/scale : (area.Bottom-original.Top)/scale;
+                double max=Math.Max(350,Math.Min(650,available));
+                double delta=(current.Y-start.Y)/scale*(top ? -1 : 1);
+                Window.Height=Math.Max(350,Math.Min(max,initialHeight+delta));
+                Window.UpdateLayout();
+                if(top)Desktop.Move(hwnd,original.Left,original.Bottom-(int)Math.Round(Window.Height*scale));
+                e.Handled=true;
+            };
+            edge.LostMouseCapture+=(s,e)=>{
+                if(Math.Abs(Window.Height-initialHeight)<.5)return;
+                basicHeight=Window.Height;book.WindowHeight=(int)Math.Round(basicHeight);
+                Desktop.Rect bounds;
+                if(Desktop.GetWindowRect(hwnd,out bounds)){book.Positioned=true;book.X=bounds.Left;book.Y=bounds.Top;}
+                Changed();
+            };
+            edge.MouseLeftButtonUp+=(s,e)=>{
+                if(!edge.IsMouseCaptured)return;
+                edge.ReleaseMouseCapture();e.Handled=true;
+            };
+        }
+        private void WireResize(Border edge,bool left)
+        {
+            Desktop.Point start=new Desktop.Point();
+            Desktop.Rect original=new Desktop.Rect();
+            double initialWidth=0,scale=1;
+            edge.MouseLeftButtonDown+=(s,e)=>{
+                if(book.Locked || Get<Grid>("FormLayer").IsVisible || hwnd==IntPtr.Zero)return;
+                CloseFlyout();EndEdit(true);CancelDrag();
+                if(!Desktop.GetCursorPos(out start) || !Desktop.GetWindowRect(hwnd,out original))return;
+                var source=PresentationSource.FromVisual(Window);
+                scale=source==null ? 1 : source.CompositionTarget.TransformToDevice.M11;
+                initialWidth=Window.Width;
+                edge.CaptureMouse();e.Handled=true;
+            };
+            edge.MouseMove+=(s,e)=>{
+                if(!edge.IsMouseCaptured || e.LeftButton!=MouseButtonState.Pressed)return;
+                Desktop.Point current;
+                if(!Desktop.GetCursorPos(out current))return;
+                var area=System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(original.Left,original.Top)).WorkingArea;
+                double available=left ? (original.Right-area.Left)/scale : (area.Right-original.Left)/scale;
+                double max=Math.Max(360,Math.Min(480,available));
+                double delta=(current.X-start.X)/scale*(left ? -1 : 1);
+                Window.Width=Math.Max(360,Math.Min(max,initialWidth+delta));
+                Window.UpdateLayout();
+                if(left)Desktop.Move(hwnd,original.Right-(int)Math.Round(Window.Width*scale),original.Top);
+                e.Handled=true;
+            };
+            edge.MouseLeftButtonUp+=(s,e)=>{
+                if(!edge.IsMouseCaptured)return;
+                edge.ReleaseMouseCapture();
+                book.WindowWidth=(int)Math.Round(Window.Width);
+                Desktop.Rect bounds;
+                if(Desktop.GetWindowRect(hwnd,out bounds)){book.Positioned=true;book.X=bounds.Left;book.Y=bounds.Top;}
+                Changed();e.Handled=true;
+            };
+            edge.LostMouseCapture+=(s,e)=>{
+                if(Math.Abs(Window.Width-initialWidth)>.5){book.WindowWidth=(int)Math.Round(Window.Width);Changed();}
+            };
         }
         private void SetMinimal(bool value)
         {
@@ -39,6 +169,7 @@ namespace Zhaoxi
         private void ApplyModeLayout()
         {
             bool mini=book.Minimal;
+            UpdateResizeHandles();
             Get<StackPanel>("Brand").Visibility=Get<StackPanel>("Tools").Visibility=mini ? Visibility.Collapsed : Visibility.Visible;
             Btn("RestoreMode").Visibility=mini ? Visibility.Visible : Visibility.Collapsed;
             var root=(Grid)Get<Grid>("TitleBar").Parent;
@@ -51,6 +182,15 @@ namespace Zhaoxi
             Get<Border>("Composer").Visibility=Visibility.Collapsed;
             Get<Grid>("Body").Margin=new Thickness(12,0,10,6);
             FitMinimalHeight();
+        }
+        private void UpdateResizeHandles()
+        {
+            bool widthEnabled=!book.Locked;
+            bool heightEnabled=widthEnabled && !book.Minimal;
+            Get<Border>("ResizeLeft").IsHitTestVisible=Get<Border>("ResizeRight").IsHitTestVisible=widthEnabled;
+            Get<Border>("ResizeTop").IsHitTestVisible=Get<Border>("ResizeBottom").IsHitTestVisible=heightEnabled;
+            Get<Border>("ResizeTopLeft").IsHitTestVisible=Get<Border>("ResizeTopRight").IsHitTestVisible=
+                Get<Border>("ResizeBottomLeft").IsHitTestVisible=Get<Border>("ResizeBottomRight").IsHitTestVisible=heightEnabled;
         }
         private void MoveToJournal(Note note)
         {

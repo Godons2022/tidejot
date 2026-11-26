@@ -81,6 +81,8 @@ namespace Zhaoxi
         {
             book = journal;
             using (Stream xaml = Asset("Window.xaml")) Window = (Window)XamlReader.Load(xaml);
+            if (book.WindowWidth>0) Window.Width=Math.Max(360,Math.Min(480,book.WindowWidth));
+            if (book.WindowHeight>0) Window.Height=Math.Max(350,Math.Min(650,book.WindowHeight));
             using (Stream art = Asset("hills.png"))
             {
                 var image = new BitmapImage();
@@ -226,6 +228,7 @@ namespace Zhaoxi
             var button=Btn("Lock");button.Content=Icon(book.Locked ? "locked" : "unlocked",14,Paint(book.Locked ? "#A77748" : "#817B6F"));
             button.ToolTip=book.Locked ? "解锁窗口位置" : "锁定窗口位置";
             AutomationProperties.SetName(button,(string)button.ToolTip);
+            UpdateResizeHandles();
         }
         private void UpdatePin()
         {

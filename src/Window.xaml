@@ -24,14 +24,14 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="PaperSlider" TargetType="Slider">
-      <Setter Property="Height" Value="24"/>
+      <Setter Property="Height" Value="30"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
         <Grid Background="Transparent">
-          <Border Height="3" Background="{DynamicResource TideLine}" CornerRadius="2" VerticalAlignment="Center"/>
-          <Track x:Name="PART_Track" VerticalAlignment="Center" Height="18">
-            <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="{DynamicResource TideCover}" Height="3" VerticalAlignment="Center" CornerRadius="2"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-            <Track.Thumb><Thumb Width="15" Height="15"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="{DynamicResource TidePaper}" Stroke="{DynamicResource TideCover}" StrokeThickness="2"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
-            <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Opacity="0"/></Track.IncreaseRepeatButton>
+          <Border Height="18" Background="{DynamicResource TideSurface}" BorderBrush="{DynamicResource TideLine}" BorderThickness="1" CornerRadius="9" VerticalAlignment="Center"/>
+          <Track x:Name="PART_Track" VerticalAlignment="Center" Height="26" Margin="3,0">
+            <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Grid Height="12"><Border Background="{DynamicResource TideCover}" CornerRadius="6,0,0,6"/><Path Data="M 0,6 C 12,2 18,10 30,6 S 48,2 60,6" Stretch="Fill" Stroke="#80FFFFFF" StrokeThickness=".8" Margin="3,3,0,3" Opacity=".7"/></Grid></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+            <Track.Thumb><Thumb Width="24" Height="24"><Thumb.Template><ControlTemplate TargetType="Thumb"><Grid><Ellipse Fill="{DynamicResource TideCover}"/><Ellipse Fill="{DynamicResource TidePaper}" Margin="2.5"/><Path Data="M 2,7 C 5,7 6,3 9,3 C 11,3 12,4 13,5 M 2,10 C 5,10 6,7 9,7 C 11,7 12,8 13,9" Stroke="{DynamicResource TideCover}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="12" Height="8" Stretch="Uniform"/></Grid></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
           </Track>
         </Grid>
       </ControlTemplate></Setter.Value></Setter>
@@ -133,6 +133,14 @@
        </Image>
       </Grid>
       <Grid Name="FormLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="#4454564C" KeyboardNavigation.TabNavigation="Cycle"/>
+      <Border Name="ResizeLeft" Grid.RowSpan="2" Width="7" HorizontalAlignment="Left" Margin="0,12,0,12" Background="Transparent" Cursor="SizeWE"/>
+      <Border Name="ResizeRight" Grid.RowSpan="2" Width="7" HorizontalAlignment="Right" Margin="0,12,0,12" Background="Transparent" Cursor="SizeWE"/>
+      <Border Name="ResizeTop" Grid.RowSpan="2" Height="7" VerticalAlignment="Top" Margin="12,0,12,0" Background="Transparent" Cursor="SizeNS"/>
+      <Border Name="ResizeBottom" Grid.RowSpan="2" Height="7" VerticalAlignment="Bottom" Margin="12,0,12,0" Background="Transparent" Cursor="SizeNS"/>
+      <Border Name="ResizeTopLeft" Grid.RowSpan="2" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNWSE"/>
+      <Border Name="ResizeTopRight" Grid.RowSpan="2" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Background="Transparent" Cursor="SizeNESW"/>
+      <Border Name="ResizeBottomLeft" Grid.RowSpan="2" Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNESW"/>
+      <Border Name="ResizeBottomRight" Grid.RowSpan="2" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Cursor="SizeNWSE"/>
     </Grid>
   </Border>
 </Window>

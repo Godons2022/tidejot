@@ -56,7 +56,7 @@ namespace Zhaoxi
     internal sealed partial class Notebook
     {
         private Button archiveReceipt;
-        private readonly DispatcherTimer receiptTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3.5)};
+        private readonly DispatcherTimer receiptTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
         private void DismissArchiveUndo()
         {
             receiptTimer.Stop();
@@ -71,8 +71,8 @@ namespace Zhaoxi
                 HorizontalContentAlignment=HorizontalAlignment.Center,ToolTip="撤销这次归档"};
             AutomationProperties.SetName(badge,"撤销这次归档");
             badge.Click+=(s,e)=>{if(archiveReceipt==badge)UndoLastChange();};
-            badge.MouseEnter+=(s,e)=>{badge.Content=Icon("restore",16,Paint(Palette.Accent));receiptTimer.Stop();};
-            badge.MouseLeave+=(s,e)=>{badge.Content=result;if(archiveReceipt==badge)receiptTimer.Start();};
+            badge.MouseEnter+=(s,e)=>{badge.Content=Icon("restore",16,Paint(Palette.Accent));};
+            badge.MouseLeave+=(s,e)=>{badge.Content=result;};
             Canvas.SetLeft(badge,Math.Max(0,Math.Min(overlay.ActualWidth-34,origin.X)));
             Canvas.SetTop(badge,Math.Max(0,Math.Min(overlay.ActualHeight-29,origin.Y)));
             archiveReceipt=badge;overlay.Children.Add(badge);

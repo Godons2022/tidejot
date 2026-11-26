@@ -110,7 +110,7 @@ namespace Zhaoxi
                 Style=(Style)Window.FindResource("PaperSlider")};
             AutomationProperties.SetName(slider,"页面透明度");percent.Text=slider.Value+"%";
             slider.ValueChanged+=(s,e)=>{
-                book.Transparency=(int)Math.Round(slider.Value);percent.Text=book.Transparency+"%";
+                book.Transparency=(int)Math.Round(slider.Value);percent.Text=slider.Value+"%";
                 ApplyTransparency();dirty=true;draftTimer.Stop();draftTimer.Start();
             };
             panel.Children.Add(slider);
