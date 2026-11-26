@@ -19,15 +19,15 @@ namespace Zhaoxi
         private int dropIndex;
         private bool dragging, horizontalDrag;
         private const double ArchiveDistance=80;
+        private Border insertionLine;
         private List<Note> page;
         private TextBox editor;
         private TextBlock editingTitle;
-        private bool editorComposing;
         private static readonly FontFamily Serif=new FontFamily("Noto Serif SC, SimSun");
 
         private void Render()
         {
-            EndEdit(true); CancelDrag();
+            EndEdit(true); CancelDrag();DismissArchiveUndo();
             rows.Children.Clear(); cards.Clear();
             if (paintedSheet!=sheet || archive) PageChrome();
             page=book.Notes.Where(n=>n.Done==archive && n.Idea==(archive ? archiveIdeas : ideas)).ToList();
@@ -39,6 +39,15 @@ namespace Zhaoxi
             for (int i=0;i<page.Count;i++) AddRow(page[i],i);
         }
 
+        private static FrameworkElement RowMarker(bool numbers,bool blank,int index)
+        {
+            if (blank) return new Border();
+            if (numbers)
+                return new TextBlock {Text=(index+1).ToString("D2"),FontSize=15,FontFamily=new FontFamily("Georgia"),
+                    FontWeight=FontWeights.Normal,Foreground=Paint("#756B5D"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+            return new Path {Width=4.8,Height=4.8,Stretch=Stretch.Fill,Data=Geometry.Parse("M 0,3 C 0,1 1.4,0 3,0.3 C 5,0.1 5.6,2 5.3,3.6 C 5,5.3 3.6,5.8 2,5.2 C 0.7,5.3 0,4.3 0,3 Z"),
+                Fill=Paint("#4C473C"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        }
         private void AddRow(Note note, int index)
         {
             var card=new Border { CornerRadius=new CornerRadius(9), Background=Brushes.Transparent,
@@ -47,17 +56,10 @@ namespace Zhaoxi
             card.Tag=note; AttachRowFeedback(card);
             AutomationProperties.SetName(card,note.Text);
             var layout=new Grid();
-            layout.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(book.Numbers ? 34 : 27) });
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(book.NoMarker ? 0 : book.Numbers ? 34 : 27) });
             layout.ColumnDefinitions.Add(new ColumnDefinition());
             layout.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(ideas ? 0 : 35) });
-            FrameworkElement lead;
-            if (ideas) lead=Icon("spark",10,Paint("#A08554"));
-            else if (book.Numbers)
-                lead=new TextBlock {Text=(index+1).ToString("D2"),FontSize=15,FontFamily=new FontFamily("Georgia"),
-                    Foreground=Paint("#756B5D"),VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-            else
-                lead=new Path {Width=4.8,Height=4.8,Stretch=Stretch.Fill,Data=Geometry.Parse("M 0,3 C 0,1 1.4,0 3,0.3 C 5,0.1 5.6,2 5.3,3.6 C 5,5.3 3.6,5.8 2,5.2 C 0.7,5.3 0,4.3 0,3 Z"),
-                    Fill=Paint("#4C473C"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            var lead=RowMarker(book.Numbers,book.NoMarker,index);
             var title=new TextBlock {Text=note.Text,FontSize=16.5,TextWrapping=TextWrapping.Wrap,
                 LineHeight=23,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(3,0,1,0),Foreground=Paint(archive ? "#6E695D" : "#282721")};
             if (book.Minimal)
@@ -112,9 +114,9 @@ namespace Zhaoxi
                 { RowMenu(note,card,false); e.Handled=true; }
             };
         }
-        private static void AttachRowFeedback(Border row)
+        private void AttachRowFeedback(Border row)
         {
-            var wash=new SolidColorBrush(Color.FromRgb(135,113,69)) {Opacity=0};
+            var wash=new SolidColorBrush(ThemeColor(Palette.Accent)) {Opacity=0};
             row.Background=wash;
             Action refresh=delegate {
                 bool focused=row.IsKeyboardFocusWithin && InputManager.Current.MostRecentInputDevice is KeyboardDevice;
@@ -150,14 +152,10 @@ namespace Zhaoxi
                 SelectionBrush=Paint("#D6B799"),FocusVisualStyle=null};
             AutomationProperties.SetName(editor,ideas ? "编辑灵感" : "编辑任务"); AttachTextMenu(editor);
             Grid.SetColumn(editor,1);Panel.SetZIndex(editor,2);grid.Children.Add(editor);
-            editorComposing=false;
-            TextCompositionManager.AddPreviewTextInputStartHandler(editor,(s,e)=>editorComposing=true);
-            TextCompositionManager.AddPreviewTextInputHandler(editor,(s,e)=>editorComposing=false);
-            editor.PreviewKeyDown+=(s,e)=>{
-                if (editorComposing || e.Key==Key.ImeProcessed) return;
+            WireEntryKeys(editor,e=>{
                 if (e.Key==Key.Enter || e.Key==Key.Escape)
                 { bool save=e.Key==Key.Enter; e.Handled=true; EndEdit(save); if (cards.ContainsKey(note)) cards[note].Focus(); else input.Focus(); }
-            };
+            });
             editor.LostKeyboardFocus+=(s,e)=>{
                 var current=(TextBox)s;
                 Window.Dispatcher.BeginInvoke(new Action(delegate {
@@ -170,7 +168,7 @@ namespace Zhaoxi
         {
             if (editor==null) return;
             var field=editor; var note=editing; var title=editingTitle;
-            editor=null; editing=null; editingTitle=null; editorComposing=false;
+            editor=null; editing=null; editingTitle=null;
             string value=field.Text.Trim();
             if (commit && value.Length>0 && note.Text!=value)
             {
@@ -208,6 +206,8 @@ namespace Zhaoxi
         }
         private void WireMovement()
         {
+            receiptTimer.Tick+=(s,e)=>DismissArchiveUndo();
+            Get<ScrollViewer>("Scroll").ScrollChanged+=(s,e)=>{if(e.VerticalChange!=0)DismissArchiveUndo();};
             var bar=Get<Grid>("TitleBar");
             Desktop.Point start=new Desktop.Point(); Desktop.Rect initial=new Desktop.Rect();
             bar.MouseLeftButtonDown+=(s,e)=>
@@ -235,9 +235,15 @@ namespace Zhaoxi
                 Note note=dragCandidate; int index=dropIndex; bool moved=dragging;
                 if (horizontalDrag)
                 {
-                    bool archiveIt=dragOrigin.X-e.GetPosition(rows).X>=ArchiveDistance;
-                    if (archiveIt) FinishArchiveAnimation(cards[note]);
-                    CancelDrag(); if (archiveIt) Mark(note); e.Handled=true; return;
+                    double dx=e.GetPosition(rows).X-dragOrigin.X;
+                    CancelDrag();
+                    if(dx<=-ArchiveDistance)Mark(note);
+                    else if(dx>=ArchiveDistance && note.Idea)
+                    {
+                        MoveToJournal(note);Navigate(Sheet.Today);
+                        Get<ScrollViewer>("Scroll").ScrollToEnd();cards[note].BringIntoView();Reveal(cards[note]);
+                    }
+                    e.Handled=true;return;
                 }
                 double visualTop=LayoutInformation.GetLayoutSlot(cards[note]).Top+((TranslateTransform)cards[note].RenderTransform).Y;
                 CancelDrag();
@@ -268,12 +274,15 @@ namespace Zhaoxi
                 dragging=true;
                 var content=(Grid)cards[dragCandidate].Child;
                 var pocket=(Border)content.Children[content.Children.Count-1];
-                double reveal=Math.Max(0,Math.Min(-dx,ArchiveDistance+18));
+                bool transfer=dx>0 && dragCandidate.Idea;
+                double reveal=Math.Max(0,Math.Min(transfer ? dx : -dx,ArchiveDistance+18));
                 var box=(ArchiveBox)pocket.Child;
+                if(box.Journal!=transfer){box.Journal=transfer;box.InvalidateVisual();}
+                pocket.HorizontalAlignment=transfer ? HorizontalAlignment.Left : HorizontalAlignment.Right;
                 box.Progress=SystemParameters.ClientAreaAnimation ? Math.Min(1,reveal/ArchiveDistance) : (reveal>=ArchiveDistance ? 1 : 0);
                 pocket.Width=reveal; pocket.Visibility=reveal>10 ? Visibility.Visible : Visibility.Collapsed;
-                pocket.Background=Paint(-dx>=ArchiveDistance ? "#CDD8BC" : "#E9EBDF");
-                for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=new TranslateTransform(-reveal,0);
+                pocket.Background=transfer ? Paint(reveal>=ArchiveDistance ? Palette.Line : Palette.Surface) : Paint(reveal>=ArchiveDistance ? "#CDD8BC" : "#E9EBDF");
+                for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=new TranslateTransform(transfer ? reveal : -reveal,0);
                 return;
             }
             double mouse=e.GetPosition(scroll).Y;
@@ -288,11 +297,12 @@ namespace Zhaoxi
             }
             int old=page.IndexOf(dragCandidate);
             double height=active.ActualHeight,top=LayoutInformation.GetLayoutSlot(active).Top;
+            double center=top+height/2+dy;
             dy=Math.Max(-top,Math.Min(dy,rows.ActualHeight-top-height));
             var activeMove=(TranslateTransform)active.RenderTransform;
             activeMove.BeginAnimation(TranslateTransform.YProperty,null); activeMove.Y=dy;
-            double center=top+height/2+dy;
             int next=page.Count(n=>n!=dragCandidate && center>LayoutInformation.GetLayoutSlot(cards[n]).Top+cards[n].ActualHeight/2);
+            ShowInsertionLine(old,next,height);
             if (next==dropIndex) return;
             dropIndex=next;
             for (int i=0;i<page.Count;i++) if (i!=old)
@@ -302,9 +312,24 @@ namespace Zhaoxi
                 Glide(move,move.Y,target);
             }
         }
+        private void ShowInsertionLine(int old,int target,double height)
+        {
+            var overlay=Get<Canvas>("ArchiveMotion");
+            if(insertionLine==null)
+            {
+                insertionLine=new Border{Height=2,CornerRadius=new CornerRadius(1),IsHitTestVisible=false,Background=Paint(Palette.Accent)};
+                overlay.Children.Add(insertionLine);
+            }
+            insertionLine.Visibility=old==target ? Visibility.Collapsed : Visibility.Visible;
+            var slot=LayoutInformation.GetLayoutSlot(cards[page[target]]);
+            double top=target>old ? slot.Bottom-height : slot.Top;
+            var point=rows.TranslatePoint(new Point(7,top),overlay);
+            insertionLine.Width=Math.Max(0,rows.ActualWidth-15);Canvas.SetLeft(insertionLine,point.X);Canvas.SetTop(insertionLine,point.Y);
+        }
         private void CancelDrag()
         {
             if (dragCandidate==null) return;
+            if(insertionLine!=null){Get<Canvas>("ArchiveMotion").Children.Remove(insertionLine);insertionLine=null;}
             var captured=cards[dragCandidate];
             if (horizontalDrag)
             {

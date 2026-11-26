@@ -35,34 +35,52 @@ namespace Zhaoxi
         private void WirePages()
         {
             WirePageSwipe();
+            Get<Image>("ArchiveBooks").Source=Illustration("book",88,70).Source;
             Btn("SwitchPage").Click+=(s,e)=>Navigate(sheet==Sheet.Today ? Sheet.Ideas : Sheet.Today);
+        }
+        private Sheet AdjacentPage(int direction)
+        {
+            return (Sheet)Math.Max((int)Sheet.Today,Math.Min((int)Sheet.Archive,(int)sheet+direction));
         }
         private void Navigate(Sheet target)
         {
             if (book.Minimal || sheet==target) return;
-            CloseFlyout();EndEdit(true);CancelDrag();
+            CloseDateEditor();CloseFlyout();EndEdit(true);CancelDrag();
             var previousSheet=sheet;
-            var previousFrame=CapturePage();
+            bool follow=trackingPageSwipe && previewTarget==target && dragFrame!=null;
+            var previousFrame=follow ? dragFrame : CapturePage();
+            double carried=follow ? PageOffset.X : 0;
             FinishPageSwipe(false);
+            ResetSlide();
             scrollPositions[(int)sheet]=Get<ScrollViewer>("Scroll").VerticalOffset;
             if (target==Sheet.Archive) {returnSheet=sheet;archiveIdeas=false;}
-            sheet=target;selected=null;
-            changingPage=true;
+            selected=null;
+            ShowPage(target,EntryOffset(target));
+            SlideIn(previousFrame,previousSheet,carried);
+            if (!archive) input.Focus();
+        }
+        private double EntryOffset(Sheet target)
+        {
+            return target==Sheet.Archive ? 0 : scrollPositions[(int)target];
+        }
+        private void ShowPage(Sheet target,double offset)
+        {
+            sheet=target;changingPage=true;
             try {input.Text=archive ? "" : CurrentDraft;input.CaretIndex=input.Text.Length;}
             finally {changingPage=false;}
-            Render();Get<ScrollViewer>("Scroll").ScrollToVerticalOffset(archive ? 0 : scrollPositions[(int)sheet]);
-            TurnPage(previousFrame,sheet==Sheet.Today || previousSheet==Sheet.Archive ? -1 : 1);
-            if (!archive) input.Focus();
+            Render();Get<ScrollViewer>("Scroll").ScrollToVerticalOffset(offset);
         }
         private void PageChrome()
         {
             Get<Grid>("TodayHeader").Visibility=sheet==Sheet.Today ? Visibility.Visible : Visibility.Collapsed;
             var header=Get<Grid>("OtherHeader");header.Children.Clear();
+            Get<Border>("ArchiveCover").Visibility=archive ? Visibility.Visible : Visibility.Collapsed;
             header.Visibility=sheet==Sheet.Today ? Visibility.Collapsed : Visibility.Visible;
             Get<Border>("Composer").Visibility=archive ? Visibility.Collapsed : Visibility.Visible;
             var body=Get<Grid>("Body"); Grid.SetRowSpan(body,archive ? 2 : 1);
             body.Margin=archive ? new Thickness(22,3,18,12) : new Thickness(14,3,11,3);
             ApplyModeLayout();
+            Get<TextBlock>("SheetName").Text=archive ? "藏页" : ideas ? "灵感" : "手记";
             UpdateNavigation();
             paintedSheet=sheet;
             Get<TextBlock>("Hint").Text=ideas ? "记下刚才的想法…" : "记下一件事…";
@@ -72,36 +90,37 @@ namespace Zhaoxi
         }
         private FrameworkElement ArchiveHeader()
         {
-            var panel=new DockPanel {Margin=new Thickness(3,1,0,2)};
-            var stack=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-            var heading=Label("藏页",26,Paint("#514B3B"));heading.FontFamily=Serif;heading.FontWeight=FontWeights.Bold;
-            stack.Children.Add(heading);
-            var tabs=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,4,0,0)};
+            var tabs=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(2,0,0,0)};
             foreach (bool isIdea in new[]{false,true})
             {
                 bool choice=isIdea;
+                bool active=choice==archiveIdeas;
                 var button=new Button {Content=(choice ? "灵感" : "事情")+"  "+book.Notes.Count(n=>n.Done && n.Idea==choice),
-                    Background=choice==archiveIdeas ? Paint("#E7E3D5") : Brushes.Transparent,
-                    Foreground=Paint(choice==archiveIdeas ? "#504C39" : "#827B6B"),FontSize=12,Padding=new Thickness(10,3,10,3)};
+                    Background=active ? Paint(Palette.Surface) : Brushes.Transparent,Margin=new Thickness(0,0,5,0),
+                    FontWeight=active ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground=Paint(active ? Palette.Deep : "#6E6A5D"),FontSize=12,Padding=new Thickness(11,4,11,4)};
                 AutomationProperties.SetName(button,choice ? "归档灵感" : "归档事情");
                 button.Click+=(s,e)=>{archiveIdeas=choice;selected=null;Render();Get<ScrollViewer>("Scroll").ScrollToTop();};
                 tabs.Children.Add(button);
             }
-            stack.Children.Add(tabs);panel.Children.Add(stack);return panel;
+            return tabs;
         }
         private void RenderArchive()
         {
             foreach (var group in page.OrderByDescending(n=>n.Archived,StringComparer.Ordinal).GroupBy(n=>DayPart(n.Archived)))
             {
-                var band=new DockPanel{Margin=new Thickness(0,8,1,2)};
-                var date=Label(group.Key=="" ? "日期未记录" : group.Key.Replace("-","."),12,Paint("#82765E"));
+                var band=new DockPanel{Margin=new Thickness(0,9,1,3)};
+                band.Children.Add(new Border {Width=5,Height=5,CornerRadius=new CornerRadius(2.5),VerticalAlignment=VerticalAlignment.Center,
+                    Background=Paint("#A88963"),Margin=new Thickness(0,0,7,0)});
+                var date=Label(group.Key=="" ? "日期未记录" : group.Key.Replace("-","."),13,Paint(Palette.Accent));
+                date.FontFamily=new FontFamily("Georgia, Microsoft YaHei UI");
                 date.FontWeight=FontWeights.SemiBold;date.Margin=new Thickness(0,0,8,0);band.Children.Add(date);
                 band.Children.Add(new Border{Height=1,Background=Paint("#DCD5C5"),VerticalAlignment=VerticalAlignment.Center});
                 rows.Children.Add(band);
                 foreach (Note record in group)
                 {
                     Note note=record;
-                    var entry=new Border{BorderBrush=Paint("#D9D0B9"),BorderThickness=new Thickness(2,0,0,0),Margin=new Thickness(3,3,0,3),
+                    var entry=new Border{Tag=note,BorderBrush=Paint("#D5D9CA"),BorderThickness=new Thickness(1,0,0,0),Margin=new Thickness(2,1,0,1),
                         Padding=new Thickness(10,4,3,4),Background=Brushes.Transparent,Focusable=true,ToolTip=DateDetails(note)};
                     entry.CornerRadius=new CornerRadius(0,6,6,0);AttachRowFeedback(entry);
                     var grid=new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});

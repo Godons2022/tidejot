@@ -15,6 +15,7 @@ namespace Zhaoxi
     internal sealed partial class Notebook
     {
         private Popup flyout;
+        private Window traySettings;
         private static readonly string[] SkyIcons={"clear","dawn","sun","moon"};
         private static readonly string[] SkyNames={"无时段","晨","午","夜"};
 
@@ -27,7 +28,7 @@ namespace Zhaoxi
                 case "unlocked": drawing="M3,8 H15 V16 H3 Z M6,8 V5 A3.5,3.5 0 0 1 12.5,3.5 M9,11 V13";break;
                 case "power": drawing="M9,1 V8 M5,4 A6.5,6.5 0 1 0 13,4";break;
                 case "trash": drawing="M2,5 H16 M6,5 V3 H12 V5 M4,6 L5,16 H13 L14,6 M7,8 V13 M11,8 V13";break;
-                case "minimal": drawing="M3,4 H15 M3,9 H13 M3,14 H10";break;
+                case "minimal": drawing="M3,7 V3 H7 M15,11 V15 H11 M7,15 H3 V11 M15,3 L9,9 M9,4.5 V9 H13.5";break;
                 case "expand": drawing="M3,7 V3 H7 M10,3 H15 V8 M15,11 V15 H10 M7,15 H3 V11 M9,9 L15,3";break;
                 case "journal": drawing="M4,2 H14 V16 H4 Q2,16 2,14 V4 Q2,2 4,2 Z M5,3 V14 M9,2 V8 L10.5,7 L12,8 V2";break;
                 case "spark": drawing="M9,1 Q10,8 16,9 Q10,10 9,17 Q8,10 2,9 Q8,8 9,1 Z";break;
@@ -43,7 +44,7 @@ namespace Zhaoxi
                 case "pin": drawing="M7,2 H14 L13,5 L13,9 L15,11 H4 L7,7 Z M9,11 L6,16";break;
                 case "dawn": drawing="M1,13 H17 M3,16 H15 M5,12 A4,4 0 0 1 13,12 M9,2 V4 M2,6 L4,8 M16,6 L14,8";break;
                 case "sun": drawing="M5,9 A4,4 0 1 1 13,9 A4,4 0 1 1 5,9 M9,1 V3 M9,15 V17 M1,9 H3 M15,9 H17 M3,3 L4.5,4.5 M13.5,13.5 L15,15 M3,15 L4.5,13.5 M13.5,4.5 L15,3";break;
-                case "moon": drawing="M13.5,13.5 A7,7 0 0 1 6,2 A7.5,7.5 0 1 0 16,12.5 Q15,13.5 13.5,13.5 Z";break;
+                case "moon": drawing="M9.2,2 C5.2,2.1 2,5.4 2,9.3 C2,13.3 5.3,16.5 9.4,16.5 C12.8,16.5 15.7,14.1 16.5,11 C14,12.4 10.8,11.8 9,9.7 C7.2,7.5 7.2,4.4 9.2,2 Z";break;
                 case "clear": drawing="M3,15 L15,3";break;
                 case "period": drawing="M2,9 A7,7 0 1 1 16,9 A7,7 0 1 1 2,9 M9,5 V9 L12,11";break;
                 default: drawing="M2,8 H16";break;
@@ -86,31 +87,26 @@ namespace Zhaoxi
         private void CloseFlyout()
         {
             if (flyout!=null) { var current=flyout;flyout=null;current.IsOpen=false; }
+            if (traySettings!=null) { var current=traySettings;traySettings=null;current.Close(); }
         }
-        private void ShowPanel(FrameworkElement anchor,FrameworkElement content,bool pointer,bool right)
+        private void ShowPanel(FrameworkElement anchor,FrameworkElement content,bool pointer,bool right,bool fromTray=false)
         {
             CloseFlyout();
             var shell=new Border {CornerRadius=new CornerRadius(13),BorderThickness=new Thickness(1),BorderBrush=Paint("#DAD2C3"),
                 Background=Paint("#FCF9F2"),Padding=new Thickness(8),Child=content,Margin=new Thickness(8,6,8,10),
                 
                 RenderTransform=new TranslateTransform()};
+            shell.SetResourceReference(Border.BackgroundProperty,"TidePaper");
+            shell.SetResourceReference(Border.BorderBrushProperty,"TideLine");
             var host=new Grid {Background=Brushes.Transparent,RenderTransform=new TranslateTransform()};
             host.Children.Add(new Border {CornerRadius=shell.CornerRadius,Margin=shell.Margin,Background=shell.Background,
                 IsHitTestVisible=false,Effect=new DropShadowEffect {BlurRadius=12,ShadowDepth=3,Opacity=.15,Color=Color.FromRgb(66,53,36)}});
             host.Children.Add(shell);
             host.Resources.MergedDictionaries.Add(Window.Resources);
-            var pop=new Popup {Child=host,PlacementTarget=anchor,StaysOpen=false,AllowsTransparency=true,Focusable=true,
-                Placement=pointer ? PlacementMode.MousePoint : PlacementMode.Custom};
-            if (!pointer)
-                pop.CustomPopupPlacementCallback=(size,target,offset)=>{
-                    double x=right ? target.Width-size.Width+7 : -8;
-                    return new[]{new CustomPopupPlacement(new Point(x,target.Height-4),PopupPrimaryAxis.Horizontal),
-                        new CustomPopupPlacement(new Point(x,-size.Height+5),PopupPrimaryAxis.Horizontal)};
-                };
             KeyboardNavigation.SetTabNavigation(host,KeyboardNavigationMode.Cycle);
             host.PreviewKeyDown+=(s,e)=>{
-                if (e.Key==Key.Escape) {CloseFlyout();anchor.Focus();e.Handled=true;}
-                else if (Keyboard.FocusedElement is TextBox) return;
+                if (e.Key==Key.Escape) {CloseFlyout();if(!fromTray)anchor.Focus();e.Handled=true;}
+                else if (Keyboard.FocusedElement is TextBox || Keyboard.FocusedElement is Slider) return;
                 else if (e.Key==Key.Down || e.Key==Key.Up || e.Key==Key.Left || e.Key==Key.Right)
                 {
                     var focus=Keyboard.FocusedElement as UIElement;
@@ -118,12 +114,46 @@ namespace Zhaoxi
                     e.Handled=true;
                 }
             };
-            pop.Closed+=(s,e)=>{if (flyout==pop) flyout=null;};
-            flyout=pop;pop.IsOpen=true;Reveal(host);Glide((TranslateTransform)host.RenderTransform,-4,0);
+            if(fromTray) ShowTraySettings(host);
+            else
+            {
+                var pop=new Popup {Child=host,PlacementTarget=anchor,StaysOpen=false,AllowsTransparency=true,Focusable=true,
+                    Placement=pointer ? PlacementMode.MousePoint : PlacementMode.Custom};
+                if (!pointer)
+                    pop.CustomPopupPlacementCallback=(size,target,offset)=>{
+                        double x=right ? target.Width-size.Width+7 : -8;
+                        return new[]{new CustomPopupPlacement(new Point(x,target.Height-4),PopupPrimaryAxis.Horizontal),
+                            new CustomPopupPlacement(new Point(x,-size.Height+5),PopupPrimaryAxis.Horizontal)};
+                    };
+                pop.Closed+=(s,e)=>{if (flyout==pop) flyout=null;};
+                flyout=pop;pop.IsOpen=true;
+            }
+            Reveal(host);Glide((TranslateTransform)host.RenderTransform,-4,0);
             // Mouse users keep a neutral panel; keyboard users enter its first control.
             if (Keyboard.IsKeyDown(Key.Enter) || Keyboard.IsKeyDown(Key.Space) || Keyboard.IsKeyDown(Key.Apps))
                 host.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
             else {host.Focusable=true;Keyboard.Focus(host);}
+        }
+        // A desktop child cannot own foreground activation for a tray popup.
+        private void ShowTraySettings(Grid host)
+        {
+            var mouse=System.Windows.Forms.Cursor.Position;
+            var area=System.Windows.Forms.Screen.FromPoint(mouse).WorkingArea;
+            var units=PresentationSource.FromVisual(Window).CompositionTarget.TransformFromDevice;
+            var pointer=units.Transform(new Point(mouse.X,mouse.Y));
+            var topLeft=units.Transform(new Point(area.Left,area.Top));
+            var bottomRight=units.Transform(new Point(area.Right,area.Bottom));
+            host.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+            var size=host.DesiredSize;
+            var menu=new Window {Title="潮汐录设置",Content=host,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+                WindowStartupLocation=WindowStartupLocation.Manual,SizeToContent=SizeToContent.WidthAndHeight,
+                AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,Topmost=true,
+                Left=Math.Max(topLeft.X,Math.Min(pointer.X-6,bottomRight.X-size.Width)),
+                Top=Math.Max(topLeft.Y,pointer.Y+size.Height<bottomRight.Y ? pointer.Y : Math.Min(pointer.Y,bottomRight.Y)-size.Height)};
+            traySettings=menu;
+            menu.Deactivated+=(s,e)=>{if(traySettings==menu)CloseFlyout();};
+            menu.Closed+=(s,e)=>{if(traySettings==menu)traySettings=null;};
+            menu.Show();menu.Activate();
         }
         private static TextBlock Label(string text,double size,Brush ink)
         {
@@ -149,44 +179,66 @@ namespace Zhaoxi
         {
             var t=Label(heading,11,Paint("#796F5F"));t.Margin=new Thickness(6,7,0,5);panel.Children.Add(t);
         }
-        private void Options(StackPanel panel,string[] labels,string active,Action<string> choose)
+        private void Options(StackPanel panel,string[] labels,int active,Action<int> choose,bool swatches=false)
         {
             var group=new UniformGrid {Rows=1};
-            var track=new Border {Background=Paint("#F0EBE0"),CornerRadius=new CornerRadius(8),Padding=new Thickness(3),Child=group,Margin=new Thickness(3,0,3,3)};
-            foreach (string label in labels)
+            var track=new Border {CornerRadius=new CornerRadius(8),Padding=new Thickness(3),Child=group,Margin=new Thickness(3,0,3,3)};
+            track.SetResourceReference(Border.BackgroundProperty,"TideSurface");
+            Action mark=()=>{
+                for(int i=0;i<group.Children.Count;i++)
+                {
+                    var b=(Button)group.Children[i];b.Background=i==active ? Brushes.White : Brushes.Transparent;
+                    b.FontWeight=i==active ? FontWeights.SemiBold : FontWeights.Normal;
+                    AutomationProperties.SetItemStatus(b,i==active ? "已选" : "");
+                }
+            };
+            for(int i=0;i<labels.Length;i++)
             {
-                string value=label;
-                var option=new Button {Content=label,Height=29,FontSize=12,HorizontalContentAlignment=HorizontalAlignment.Center,
-                    Background=label==active ? Paint("#FFFDF8") : Brushes.Transparent,Padding=new Thickness(4,1,4,1)};
-                AutomationProperties.SetName(option,label);
-                option.Click+=(s,e)=>{CloseFlyout();choose(value);};group.Children.Add(option);
+                int index=i;var option=new Button {Content=labels[i],Height=30,FontSize=12,Padding=new Thickness(1),
+                    HorizontalContentAlignment=HorizontalAlignment.Center};
+                if(swatches)
+                {
+                    var face=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                    face.Children.Add(TrayPreview(i));
+                    face.Children.Add(Label(labels[i],11,Paint("#373936")));option.Content=face;
+                }
+                else
+                {
+                    option.Content=i==2 ? (FrameworkElement)Icon("clear",10,Paint("#8B8A80")) : RowMarker(i==1,false,0);
+                    option.ToolTip=labels[i];
+                }
+                AutomationProperties.SetName(option,labels[i]);
+                option.Click+=(s,e)=>{if(active!=index){active=index;choose(index);mark();}};group.Children.Add(option);
             }
-            panel.Children.Add(track);
+            mark();panel.Children.Add(track);
         }
         private void More(bool atPointer=false)
         {
-            var panel=new StackPanel {Width=218};
+            var panel=new StackPanel {Width=244};
+            panel.Children.Add(ProductCard());
             if (book.Minimal)
             {
+                AddTransparency(panel);
                 panel.Children.Add(MenuAction("恢复基础模式","expand",()=>SetMinimal(false)));
                 panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
-                panel.Children.Add(MenuAction("退出朝夕","exit",()=>Window.Close()));
-                ShowPanel(Btn("RestoreMode"),panel,atPointer,true);return;
+                panel.Children.Add(MenuAction("退出潮汐录","exit",()=>Window.Close()));
+                ShowPanel(Btn("RestoreMode"),panel,atPointer,true,atPointer);return;
             }
-            panel.Children.Add(MenuAction("极简模式","minimal",()=>SetMinimal(true)));
-            panel.Children.Add(MenuAction(archive ? (returnSheet==Sheet.Ideas ? "返回灵感" : "返回手记") : "藏页",archive ? "restore" : "archive",
-                ()=>Navigate(archive ? returnSheet : Sheet.Archive),archive ? null : book.Notes.Count(n=>n.Done).ToString()));
+            if (atPointer) panel.Children.Add(MenuAction("极简模式","minimal",()=>SetMinimal(true)));
             if (undoAction!=null) panel.Children.Add(MenuAction(undoLabel,"restore",UndoLastChange,"Ctrl Z"));
             panel.Children.Add(Rule());
-            Section(panel,"行首样式");Options(panel,new[]{"小墨点","细序号"},book.Numbers ? "细序号" : "小墨点",
-                choice=>{book.Numbers=choice=="细序号";Changed();Render();});
-            Section(panel,"唤出快捷键   Ctrl + Alt +");Options(panel,new[]{"J","K","U","Y"},shortcutActive ? book.Shortcut : null,
-                key=>Register(key,true));
+            Section(panel,"主题色");Options(panel,Themes.Select(t=>t.Name).ToArray(),Array.IndexOf(Themes,Palette),index=>{
+                book.Theme=index;ApplyTheme();paintedSheet=null;Render();Changed();
+            },true);
+            Section(panel,"行首样式");Options(panel,new[]{"墨点","序号","无标记"},book.NoMarker ? 2 : book.Numbers ? 1 : 0,index=>{
+                book.NoMarker=index==2;book.Numbers=index==1;Render();Changed();
+            });
+            AddTransparency(panel);
             panel.Children.Add(Rule());
             AddLoginOption(panel);
             if (atPointer) panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
-            panel.Children.Add(MenuAction("退出朝夕","exit",()=>Window.Close()));
-            ShowPanel(Btn("More"),panel,atPointer,true);
+            panel.Children.Add(MenuAction("退出潮汐录","exit",()=>Window.Close()));
+            ShowPanel(Btn("More"),panel,atPointer,true,atPointer);
         }
         private void RowMenu(Note note,FrameworkElement anchor,bool pointer)
         {

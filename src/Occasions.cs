@@ -16,29 +16,6 @@ namespace Zhaoxi
 {
     internal sealed partial class Notebook
     {
-        private static string DateKey(DateTime date) {return date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
-        private static bool ReadDay(string text,out DateTime date)
-        {
-            return DateTime.TryParseExact((text ?? "").Trim(),new[]{"yyyy-M-d","yyyy/M/d","yyyy.M.d"},
-                CultureInfo.InvariantCulture,DateTimeStyles.None,out date);
-        }
-        internal static DateTime NextDate(Occasion occasion,DateTime today)
-        {
-            DateTime first;
-            if (!ReadDay(occasion.Day,out first)) return DateTime.MaxValue.Date;
-            if (!occasion.Annual || first>=today) return first;
-            int year=today.Year;
-            var next=new DateTime(year,first.Month,Math.Min(first.Day,DateTime.DaysInMonth(year,first.Month)));
-            if (next<today && year<9999)
-                next=new DateTime(year+1,first.Month,Math.Min(first.Day,DateTime.DaysInMonth(year+1,first.Month)));
-            return next;
-        }
-        private List<Occasion> OrderedDates()
-        {
-            DateTime today=DateTime.Today;
-            return book.Occasions.Where(o=>o!=null && !String.IsNullOrWhiteSpace(o.Title) && NextDate(o,today)!=DateTime.MaxValue.Date)
-                .OrderBy(o=>NextDate(o,today)<today).ThenBy(o=>Math.Abs((NextDate(o,today)-today).Days)).ToList();
-        }
         private static string DaysLeft(int days)
         {return days==0 ? "今天" : (days>0 ? days+" 天后" : (-days)+" 天前");}
         private static readonly string[] ArtNames={"cake","poppy","sail","book"};
@@ -73,7 +50,7 @@ namespace Zhaoxi
         private ObjectAnimationUsingKeyFrames birthdayLoop;
         private Image OccasionIllustration(Occasion entry,string art,DateTime today)
         {
-            if (entry==null || art!="cake" || NextDate(entry,today)!=today)
+            if (entry==null || art!="cake" || OccasionDates.NextDate(entry,today)!=today)
                 return Illustration(art,54,53);
 
             if (birthdayLoop==null)
@@ -109,33 +86,70 @@ namespace Zhaoxi
 
         private FrameworkElement OccasionHeader()
         {
-            var dates=OrderedDates();
+            var dates=OccasionDates.InDisplayOrder(book.Occasions,DateTime.Today);
             int index=Math.Max(0,dates.IndexOf(browsedOccasion));
+            if(index==0) browsedOccasion=null;
             var entry=dates.Count==0 ? null : dates[index];
             var card=new Border {CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1),
-                BorderBrush=Paint("#E0D8CA"),Margin=new Thickness(0,4,0,5)};
-            var layout=new DockPanel();
-            var main=new Button {Padding=new Thickness(11,0,4,0),HorizontalContentAlignment=HorizontalAlignment.Stretch,
+                BorderBrush=Paint(Palette.Line),Margin=new Thickness(0,4,0,5)};
+            var layout=new Grid();
+            var main=new Button {Padding=dates.Count>1 ? new Thickness(24,0,24,0) : new Thickness(11,0,6,0),HorizontalContentAlignment=HorizontalAlignment.Stretch,
                 ToolTip=entry==null ? "添加重要日" : "管理重要日"};
             AutomationProperties.SetName(main,"管理重要日");
             main.Click+=(s,e)=>{if (entry==null) DateEditor(main,null);else DateList(main);};
+            layout.Children.Add(main);
+            Button back=null,next=null;
+            var position=Label("",10,Paint(Palette.Deep));
+            var badge=new Border{Child=position,IsHitTestVisible=false,Opacity=0,Background=Paint(Palette.Surface),
+                CornerRadius=new CornerRadius(5),Padding=new Thickness(4,0,4,0),Margin=new Thickness(0,0,0,1),
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom};
+            Action peek=()=>{
+                bool keyboard=InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+                bool near=(back!=null && back.IsVisible && (back.IsMouseOver || keyboard && back.IsKeyboardFocused))
+                    || (next!=null && next.IsVisible && (next.IsMouseOver || keyboard && next.IsKeyboardFocused));
+                FadeTo(badge,near ? 1 : 0,95);
+            };
             Action<string> show=oldDigits=>{
                 string art=ArtFor(entry);
-                card.Background=Paint(art=="sail" ? "#ECF1ED" : art=="poppy" ? "#F6EEE8" : "#F5EFE4");
+                card.Background=Paint(Palette.Surface);
                 main.Content=OccasionFace(entry,art,oldDigits);
+                if(back!=null) back.Visibility=index>0 ? Visibility.Visible : Visibility.Collapsed;
+                if(next!=null) next.Visibility=index+1<dates.Count ? Visibility.Visible : Visibility.Collapsed;
+                position.Text=(index+1)+" / "+dates.Count;peek();
             };
             if (dates.Count>1)
             {
-                var next=ActionButton("下一个重要日","next",()=>{
-                    int old=(NextDate(entry,DateTime.Today)-DateTime.Today).Days;
-                    index=(index+1)%dates.Count;entry=dates[index];
+                Action<int> step=direction=>{
+                    int target=index+direction;
+                    if(target<0 || target>=dates.Count) return;
+                    int old=(OccasionDates.NextDate(entry,DateTime.Today)-DateTime.Today).Days;
+                    index=target;entry=dates[index];
                     browsedOccasion=index==0 ? null : entry;show(Math.Abs(old).ToString("D2"));
-                });
-                next.Width=24;next.Height=40;next.Padding=new Thickness(6,10,6,10);
-                next.Margin=new Thickness(0,0,2,0);
-                DockPanel.SetDock(next,Dock.Right);layout.Children.Add(next);
+                };
+                back=OccasionArrow(true,()=>step(-1));next=OccasionArrow(false,()=>step(1));
+                layout.Children.Add(back);layout.Children.Add(next);
+                layout.Children.Add(badge);
+                foreach(var edge in new[]{back,next})
+                {
+                    edge.MouseEnter+=(s,e)=>peek();edge.MouseLeave+=(s,e)=>peek();
+                    edge.IsKeyboardFocusedChanged+=(s,e)=>peek();
+                }
             }
-            layout.Children.Add(main);card.Child=layout;show(null);return card;
+            card.Child=layout;show(null);return card;
+        }
+        private static Button OccasionArrow(bool back,Action step)
+        {
+            var button=ActionButton(back ? "上一个重要日" : "下一个重要日",back ? "back" : "next",step);
+            button.HorizontalAlignment=back ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            button.VerticalAlignment=VerticalAlignment.Stretch;button.Width=24;button.Padding=new Thickness(4);
+            button.Opacity=0;
+            Action refresh=()=>{
+                bool keyboard=button.IsKeyboardFocused && InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+                FadeTo(button,button.IsMouseOver || keyboard ? 1 : 0,100);
+            };
+            button.MouseEnter+=(s,e)=>refresh();button.MouseLeave+=(s,e)=>refresh();
+            button.IsKeyboardFocusedChanged+=(s,e)=>refresh();button.IsVisibleChanged+=(s,e)=>refresh();
+            return button;
         }
         private FrameworkElement OccasionFace(Occasion entry,string art,string oldDigits)
         {
@@ -154,9 +168,14 @@ namespace Zhaoxi
             if (entry==null) counter=Icon("plus",17,Paint("#907049"));
             else
             {
-                DateTime target=NextDate(entry,DateTime.Today);
+                DateTime target=OccasionDates.NextDate(entry,DateTime.Today);
                 var date=Label(target.ToString("yyyy年MM月dd日",CultureInfo.InvariantCulture),11.5,Paint("#736B5B"));
                 date.Margin=new Thickness(0,4,0,0);lines.Children.Add(date);
+                if(entry.Lunar && LunarDates.Supports(target))
+                {
+                    var lunar=Label(LunarDates.Caption(target),10.5,Paint(Palette.Accent));
+                    lines.Children.Add(lunar);
+                }
                 counter=FlipCounter((target-DateTime.Today).Days,oldDigits);
             }
             Grid.SetColumn(counter,2);face.Children.Add(counter);return face;
@@ -165,10 +184,10 @@ namespace Zhaoxi
         {
             var panel=new StackPanel {Width=230};
             var list=new StackPanel();
-            foreach (Occasion item in OrderedDates())
+            foreach (Occasion item in OccasionDates.InDisplayOrder(book.Occasions,DateTime.Today))
             {
                 Occasion current=item;
-                list.Children.Add(MenuAction(current.Title,"calendar",()=>DateEditor(anchor,current),DaysLeft((NextDate(current,DateTime.Today)-DateTime.Today).Days)));
+                list.Children.Add(MenuAction(current.Title,"calendar",()=>DateEditor(anchor,current),DaysLeft((OccasionDates.NextDate(current,DateTime.Today)-DateTime.Today).Days)));
             }
             panel.Children.Add(new ScrollViewer {Content=list,MaxHeight=196,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
             panel.Children.Add(Rule());panel.Children.Add(MenuAction("添加重要日","plus",()=>DateEditor(anchor,null)));
@@ -176,55 +195,59 @@ namespace Zhaoxi
         }
         private TextBox DateField(string label,string value)
         {
-            var field=new TextBox{Text=value,FontSize=14,Padding=new Thickness(7,5,7,5),Background=Paint("#F1EBDF"),
-                BorderThickness=new Thickness(0),Foreground=Paint("#38362D"),CaretBrush=Paint("#926949")};
+            var field=new TextBox{Text=value,FontSize=14,Padding=new Thickness(7,5,7,5),Background=Paint(Palette.Surface),
+                BorderThickness=new Thickness(0),Foreground=Paint(Palette.Deep),CaretBrush=Paint(Palette.Accent)};
             AutomationProperties.SetName(field,label);
             return field;
         }
         private void DateEditor(FrameworkElement anchor,Occasion existing)
         {
-            var form=new StackPanel{Width=240,Margin=new Thickness(3)};
+            var form=new StackPanel{Width=266,Margin=new Thickness(3)};
             string artwork=existing==null ? null : existing.Artwork;
             Section(form,"重要日");var name=DateField("重要日名称",existing==null ? "" : existing.Title);form.Children.Add(name);
-            Section(form,"日期");var dateLine=new DockPanel();
-            var field=DateField("日期",existing==null ? DateKey(DateTime.Today) : existing.Day);
-            var calendar=new StackPanel{Visibility=Visibility.Collapsed};
-            DateTime month;
-            if (!ReadDay(field.Text,out month)) month=DateTime.Today;
-            var choose=ActionButton("选择日期","calendar",()=>{
-                DateTime entered;if (ReadDay(field.Text,out entered)) month=entered;
-                calendar.Visibility=calendar.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-                if (calendar.Visibility==Visibility.Visible) DrawMonth(calendar,month,field);
-            });
-            DockPanel.SetDock(choose,Dock.Right);dateLine.Children.Add(choose);dateLine.Children.Add(field);form.Children.Add(dateLine);form.Children.Add(calendar);
+            DateTime initial;
+            if(existing==null || !OccasionDates.TryRead(existing.Day,out initial)) initial=DateTime.Today;
+            bool lunarMode=existing!=null && existing.Lunar && LunarDates.Supports(initial);
+            var field=DateField("日期",lunarMode ? LunarDates.InputDate(initial) : OccasionDates.Key(initial));
+            form.Children.Add(CalendarInput(field,()=>lunarMode,value=>lunarMode=value));
             bool annual=existing!=null && existing.Annual;
             var cycle=new Button {FontSize=12,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,6,0,0),Padding=new Thickness(9,3,9,3),
                 ToolTip="生日等每年重复的日期"};
-            Action period=()=>{cycle.Content=annual ? "↻  每年重复" : "↻  仅此一次";cycle.Background=annual ? Paint("#E5EBD9") : Brushes.Transparent;};
+            Action period=()=>{cycle.Content=annual ? "↻  每年重复" : "↻  仅此一次";cycle.Background=annual ? Paint(Palette.Surface) : Brushes.Transparent;};
             period();AutomationProperties.SetName(cycle,"每年重复");cycle.Click+=(s,e)=>{annual=!annual;period();};form.Children.Add(cycle);
             form.Children.Add(ArtworkChoices(artwork,choice=>artwork=choice));
             var warning=Label("",11,Paint("#9A5338"));warning.Visibility=Visibility.Collapsed;form.Children.Add(warning);
             var footer=new DockPanel{LastChildFill=false,Margin=new Thickness(0,5,0,0)};
-            var save=new Button {Content="保存",Padding=new Thickness(14,5,14,5),Background=Paint("#E8E0CC")};
+            var save=new Button {Content="保存",Padding=new Thickness(14,5,14,5),Background=Paint(Palette.Accent),Foreground=Brushes.White};
             Action submit=()=>{
                 DateTime chosen;
-                if (name.Text.Trim().Length==0 || !ReadDay(field.Text,out chosen))
-                {warning.Text=name.Text.Trim().Length==0 ? "请输入名称" : "日期格式为 yyyy-MM-dd";warning.Visibility=Visibility.Visible;return;}
-                var entry=existing ?? new Occasion();entry.Title=name.Text.Trim();entry.Day=DateKey(chosen);entry.Annual=annual;entry.Artwork=artwork;
+                if (name.Text.Trim().Length==0 || !ReadCalendarDay(field.Text,lunarMode,out chosen))
+                {warning.Text=name.Text.Trim().Length==0 ? "请输入名称" : lunarMode ? "请选一个有效的农历日期" : "日期格式为 yyyy-MM-dd";warning.Visibility=Visibility.Visible;return;}
+                var entry=existing ?? new Occasion();entry.Title=name.Text.Trim();entry.Day=OccasionDates.Key(chosen);entry.Annual=annual;entry.Artwork=artwork;
+                entry.Lunar=lunarMode;
                 if (existing==null) book.Occasions.Add(entry);
-                CloseFlyout();Changed();PageChrome();input.Focus();
+                CloseDateEditor();Changed();PageChrome();input.Focus();NotifyToday();
             };
             save.Click+=(s,e)=>submit(); DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);
             if (existing!=null)
             {
                 var remove=new Button {Content="移除",Foreground=Paint("#986D52")};bool confirm=false;
                 remove.Click+=(s,e)=>{if (!confirm){confirm=true;remove.Content="确认移除";return;}
-                    CloseFlyout();book.Occasions.Remove(existing);Changed();PageChrome();input.Focus();};
+                    CloseDateEditor();book.Occasions.Remove(existing);Changed();PageChrome();input.Focus();};
                 footer.Children.Add(remove);
             }
             form.Children.Add(footer);
-            form.KeyDown+=(s,e)=>{if (e.Key==Key.Enter && e.OriginalSource is TextBox){submit();e.Handled=true;}};
-            ShowPanel(anchor,form,false,true);name.Focus();name.SelectAll();
+            foreach(var box in new[]{name,field})
+            {
+                AttachTextMenu(box);
+                WireEntryKeys(box,e=>{
+                    if(e.Key==Key.Enter){submit();e.Handled=true;}
+                    else if(e.Key==Key.Escape){CloseDateEditor();e.Handled=true;}
+                });
+            }
+            var scroll=new ScrollViewer{Content=form,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=Math.Max(120,Window.ActualHeight-50)};
+            ShowDateEditor(scroll,name);
         }
         private FrameworkElement ArtworkChoices(string current,Action<string> choose)
         {
@@ -237,39 +260,15 @@ namespace Zhaoxi
                 var option=new Button{Height=31,Padding=new Thickness(2),FontSize=12,Tag=key,
                     HorizontalContentAlignment=HorizontalAlignment.Center,ToolTip=name,
                     Content=i<0 ? (object)"自动" : Illustration(key,33,25),
-                    Background=key==current ? Paint("#E5DDCE") : Brushes.Transparent};
+                    Background=key==current ? Paint(Palette.Surface) : Brushes.Transparent};
                 AutomationProperties.SetName(option,name);
                 option.Click+=(s,e)=>{
                     choose(key);
-                    foreach(var b in buttons) b.Background=(string)b.Tag==key ? Paint("#E5DDCE") : Brushes.Transparent;
+                    foreach(var b in buttons) b.Background=(string)b.Tag==key ? Paint(Palette.Surface) : Brushes.Transparent;
                 };
                 buttons.Add(option);strip.Children.Add(option);
             }
             return strip;
-        }
-        private void DrawMonth(StackPanel calendar,DateTime month,TextBox field)
-        {
-            calendar.Children.Clear();
-            var bar=new DockPanel();var first=new DateTime(month.Year,month.Month,1);
-            var prev=ActionButton("上个月","back",()=>DrawMonth(calendar,first.AddMonths(-1),field));
-            prev.IsEnabled=first.Year>1 || first.Month>1;
-            var next=ActionButton("下个月","next",()=>DrawMonth(calendar,first.AddMonths(1),field));
-            next.IsEnabled=first.Year<9999 || first.Month<12;
-            DockPanel.SetDock(prev,Dock.Left);DockPanel.SetDock(next,Dock.Right);bar.Children.Add(prev);bar.Children.Add(next);
-            var monthLabel=Label(first.ToString("yyyy.MM"),12,Paint("#6D644E"));monthLabel.HorizontalAlignment=HorizontalAlignment.Center;bar.Children.Add(monthLabel);calendar.Children.Add(bar);
-            var grid=new UniformGrid{Columns=7};
-            foreach(char day in "一二三四五六日"){var label=Label(day.ToString(),10,Paint("#8B826E"));label.HorizontalAlignment=HorizontalAlignment.Center;grid.Children.Add(label);}
-            int offset=((int)first.DayOfWeek+6)%7;
-            for(int i=0;i<offset;i++) grid.Children.Add(new Border());
-            for(int day=1;day<=DateTime.DaysInMonth(first.Year,first.Month);day++)
-            {
-                string iso=DateKey(new DateTime(first.Year,first.Month,day));
-                var choice=new Button {Content=day.ToString(),FontSize=12,Height=23,Padding=new Thickness(1),
-                    HorizontalContentAlignment=HorizontalAlignment.Center,Background=iso==field.Text ? Paint("#E7DCC6") : Brushes.Transparent};
-                choice.Click+=(s,e)=>{field.Text=iso;calendar.Visibility=Visibility.Collapsed;field.Focus();};
-                grid.Children.Add(choice);
-            }
-            calendar.Children.Add(grid);
         }
     }
 }

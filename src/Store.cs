@@ -24,6 +24,8 @@ namespace Zhaoxi
         [DataMember] public string Title;
         [DataMember] public string Day;
         [DataMember] public bool Annual;
+        [DataMember(EmitDefaultValue=false)] public bool Lunar;
+        [DataMember(EmitDefaultValue=false)] public string LastReminderDay;
         [DataMember(EmitDefaultValue=false)] public string Artwork;
     }
 
@@ -32,7 +34,9 @@ namespace Zhaoxi
     {
         [DataMember] public List<Note> Notes = new List<Note>();
         [DataMember] public bool Numbers;
-        [DataMember] public string Shortcut = "J";
+        [DataMember(EmitDefaultValue=false)] public bool NoMarker;
+        [DataMember(EmitDefaultValue=false)] public int Theme;
+        [DataMember(EmitDefaultValue=false)] public int Transparency;
         [DataMember] public string Draft = "";
         [DataMember] public string IdeaDraft = "";
         [DataMember] public List<Occasion> Occasions = new List<Occasion>();
@@ -45,7 +49,8 @@ namespace Zhaoxi
 
     internal static class Store
     {
-        private static readonly string FileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "朝夕数据.json");
+        private static readonly string FileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"朝夕数据.json")) ? "朝夕数据.json" : "潮汐录数据.json");
         private static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(Journal));
 
         public static Journal Load()
@@ -56,7 +61,6 @@ namespace Zhaoxi
                 Journal journal = (Journal)Serializer.ReadObject(file);
                 if (journal == null || journal.Notes == null || journal.Notes.Exists(n => n == null || string.IsNullOrWhiteSpace(n.Text)))
                     throw new InvalidDataException("记录文件不完整。");
-                if (String.IsNullOrEmpty(journal.Shortcut)) journal.Shortcut = "J";
                 if (journal.Occasions==null) journal.Occasions=new List<Occasion>();
                 return journal;
             }

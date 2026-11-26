@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Automation;
+using System.Windows.Threading;
 
 namespace Zhaoxi
 {
@@ -16,8 +18,21 @@ namespace Zhaoxi
         private static readonly Brush Paper=new SolidColorBrush(Color.FromRgb(255,249,230));
         private static readonly Pen Ink=new Pen(new SolidColorBrush(Color.FromRgb(71,89,62)),1.25);
         internal ArchiveBox(){Width=30;Height=29;IsHitTestVisible=false;}
+        internal bool Journal;
         protected override void OnRender(DrawingContext dc)
         {
+            if(Journal)
+            {
+                double t=Math.Min(1,Progress);
+                dc.DrawRoundedRectangle(Board,Ink,new Rect(9,5,15,20),2,2);
+                dc.DrawLine(Ink,new Point(12,6),new Point(12,24));
+                dc.PushTransform(new RotateTransform(-12*(1-t),14,15));
+                var slip=new Rect(2+t*10,9-t*2,11,12);
+                dc.DrawRoundedRectangle(Paper,Ink,slip,1,1);
+                dc.DrawLine(Ink,new Point(slip.X+2,slip.Y+4),new Point(slip.X+8,slip.Y+4));
+                dc.DrawLine(Ink,new Point(slip.X+2,slip.Y+7),new Point(slip.X+6,slip.Y+7));
+                dc.Pop();return;
+            }
             double open=Progress<=1 ? Math.Min(1,Progress*1.25) : 1-Math.Max(0,(Progress-1.55)/.45);
             open=Math.Max(0,open);
             double drop=Math.Max(0,Math.Min(1,(Progress-1)/.64));
@@ -40,21 +55,29 @@ namespace Zhaoxi
     }
     internal sealed partial class Notebook
     {
-        private void FinishArchiveAnimation(Border card)
+        private Button archiveReceipt;
+        private readonly DispatcherTimer receiptTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3.5)};
+        private void DismissArchiveUndo()
         {
-            if (!SystemParameters.ClientAreaAnimation) return;
-            var grid=(Grid)card.Child;
-            var pocket=(Border)grid.Children[grid.Children.Count-1];
+            receiptTimer.Stop();
+            if(archiveReceipt==null)return;
+            Get<Canvas>("ArchiveMotion").Children.Remove(archiveReceipt);archiveReceipt=null;
+        }
+        private void ShowArchiveUndo(Point origin)
+        {
             var overlay=Get<Canvas>("ArchiveMotion");
-            var box=(ArchiveBox)pocket.Child;
-            Point origin=box.TranslatePoint(new Point(0,0),overlay);
             var result=new ArchiveBox {Progress=2};
-            var badge=new Border {Child=result,Background=Paint("#E2E8D7"),CornerRadius=new CornerRadius(6),IsHitTestVisible=false};
-            Canvas.SetLeft(badge,origin.X);Canvas.SetTop(badge,origin.Y);overlay.Children.Add(badge);
-            result.BeginAnimation(ArchiveBox.ProgressProperty,Ease(1,2,225));
-            var fade=Ease(1,0,95);fade.BeginTime=TimeSpan.FromMilliseconds(165);
-            fade.Completed+=(s,e)=>overlay.Children.Remove(badge);
-            badge.BeginAnimation(UIElement.OpacityProperty,fade);
+            var badge=new Button {Content=result,Width=34,Height=29,Padding=new Thickness(0),Background=Paint(Palette.Surface),
+                HorizontalContentAlignment=HorizontalAlignment.Center,ToolTip="撤销这次归档"};
+            AutomationProperties.SetName(badge,"撤销这次归档");
+            badge.Click+=(s,e)=>{if(archiveReceipt==badge)UndoLastChange();};
+            badge.MouseEnter+=(s,e)=>{badge.Content=Icon("restore",16,Paint(Palette.Accent));receiptTimer.Stop();};
+            badge.MouseLeave+=(s,e)=>{badge.Content=result;if(archiveReceipt==badge)receiptTimer.Start();};
+            Canvas.SetLeft(badge,Math.Max(0,Math.Min(overlay.ActualWidth-34,origin.X)));
+            Canvas.SetTop(badge,Math.Max(0,Math.Min(overlay.ActualHeight-29,origin.Y)));
+            archiveReceipt=badge;overlay.Children.Add(badge);
+            if(SystemParameters.ClientAreaAnimation)result.BeginAnimation(ArchiveBox.ProgressProperty,Ease(1,2,225));
+            receiptTimer.Start();
         }
     }
 }

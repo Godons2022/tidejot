@@ -1,9 +1,10 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="朝夕" Width="394" Height="434"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="潮汐录" Width="394" Height="434"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         FontFamily="Microsoft YaHei UI" Foreground="#292820" FontSize="14" Background="#FAF7F1"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
   <Window.Resources>
+    <Geometry x:Key="TideMark">M4,38 C13,38 18,32 22,24 C27,14 34,8 46,8 C50,8 55,9 59,12 C50,12 45,16 45,22 C45,26 48,28 52,27 C49,33 40,34 36,29 C33,25 34,20 37,17 C32,19 29,23 26,29 C22,37 15,42 4,42 Z M5,47 C16,48 22,43 30,39 C38,35 46,35 53,38 C47,38 43,40 39,43 C33,48 27,54 17,55 C12,55 8,53 5,51 Z</Geometry>
     <Style TargetType="Button">
       <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#39392F"/>
       <Setter Property="Padding" Value="6,4"/><Setter Property="Cursor" Value="Hand"/>
@@ -20,6 +21,19 @@
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="Wash" Property="Opacity" Value=".22"/></Trigger>
           <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
         </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="PaperSlider" TargetType="Slider">
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Grid Background="Transparent">
+          <Border Height="3" Background="{DynamicResource TideLine}" CornerRadius="2" VerticalAlignment="Center"/>
+          <Track x:Name="PART_Track" VerticalAlignment="Center" Height="18">
+            <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Focusable="False"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="{DynamicResource TideCover}" Height="3" VerticalAlignment="Center" CornerRadius="2"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+            <Track.Thumb><Thumb Width="15" Height="15"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="{DynamicResource TidePaper}" Stroke="{DynamicResource TideCover}" StrokeThickness="2"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+            <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Opacity="0"/></Track.IncreaseRepeatButton>
+          </Track>
+        </Grid>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="TextBox">
@@ -43,16 +57,20 @@
         </Track></ControlTemplate></Setter.Value></Setter>
     </Style>
   </Window.Resources>
-  <Border CornerRadius="16" BorderThickness="1" BorderBrush="#DCD5C9">
+  <Border Name="Paper" CornerRadius="16" BorderThickness="1" BorderBrush="#DCD5C9">
     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint=".95,1"><GradientStop Color="#FBF8F2" Offset="0"/><GradientStop Color="#F8F4ED" Offset=".55"/><GradientStop Color="#FAF7F1" Offset="1"/></LinearGradientBrush></Border.Background>
     <Grid>
       <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid Name="TitleBar" Background="Transparent" Margin="15,3,12,0">
-        <TextBlock Name="Brand" Text="朝夕" Margin="5,0,0,0" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="17" VerticalAlignment="Center"/>
+        <StackPanel Name="Brand" Orientation="Horizontal" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False">
+          <Path Name="BrandMark" Data="{StaticResource TideMark}" Width="20" Height="20" Stretch="Uniform" Fill="#2C605F"/>
+          <TextBlock Name="SheetName" Text="手记" Margin="6,0,0,1" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
+        </StackPanel>
         <Button Name="RestoreMode" Width="29" Height="24" HorizontalAlignment="Right" VerticalAlignment="Center" Padding="4,2" Visibility="Collapsed" AutomationProperties.Name="恢复基础模式" ToolTip="恢复基础模式"/>
         <StackPanel Name="Tools" Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Name="HelpState" Content="!" Visibility="Collapsed" MinWidth="24" Foreground="#9B4F32" AutomationProperties.Name="查看提醒"/>
           <Button Name="SwitchPage" Width="32" Height="29" Padding="4,3" HorizontalContentAlignment="Center"/>
+          <Button Name="EnterMinimal" Width="29" Height="29" Padding="4,3" HorizontalContentAlignment="Center" AutomationProperties.Name="极简模式" ToolTip="极简模式"/>
           <Button Name="Pin" Width="32" Height="29" AutomationProperties.Name="切换桌面与置顶">
             <Path Name="PinPath" Data="M 5,2 L 13,2 L 12,4 L 12,8 L 14,11 L 9.6,11 L 9.2,17 L 8.6,17 L 8.1,11 L 4,11 L 6,8 L 6,4 Z" Stroke="#45443C" StrokeThickness="1.4" Fill="Transparent" RenderTransformOrigin=".5,.5"><Path.RenderTransform><RotateTransform Angle="32"/></Path.RenderTransform></Path>
           </Button>
@@ -67,19 +85,38 @@
         <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
         <Grid.RowDefinitions><RowDefinition Height="88"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
       <Grid Name="TodayHeader" Grid.Row="0">
-        <Image Name="Hills" Width="248" Height="80" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False"/>
+        <Image Name="Hills" Width="248" Height="80" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
+          <Image.OpacityMask><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#00FFFFFF"/><GradientStop Offset=".22" Color="White"/><GradientStop Offset=".85" Color="White"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush></Image.OpacityMask>
+        </Image>
         <StackPanel Margin="24,0,0,2" VerticalAlignment="Center" HorizontalAlignment="Left">
-          <TextBlock Name="Heading" Text="手记" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="35" LineStackingStrategy="BlockLineHeight" LineHeight="45" Foreground="#24221D"/>
+          <TextBlock Name="Heading" Text="潮汐录" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="35" LineStackingStrategy="BlockLineHeight" LineHeight="45" Foreground="#24221D"/>
           <TextBlock Name="DateLine" Margin="1,2,0,0" FontFamily="Noto Serif SC, SimSun" FontWeight="SemiBold" FontSize="13.5" Foreground="#484339"/>
         </StackPanel>
       </Grid>
+      <Border Name="ArchiveCover" Grid.Row="0" Height="78" VerticalAlignment="Top" Margin="17,3,17,0" CornerRadius="9" IsHitTestVisible="False" Visibility="Collapsed">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,.8">
+            <GradientStop Color="#263D36" Offset="0"/><GradientStop Color="#3B5448" Offset=".52"/><GradientStop Color="#637464" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid ClipToBounds="True">
+          <Rectangle Width="1" Margin="9,5,0,5" HorizontalAlignment="Left" Fill="#687866"/>
+          <Viewbox Width="186" Height="65" HorizontalAlignment="Right" VerticalAlignment="Bottom" Opacity=".34" Stretch="Fill">
+            <Canvas Width="186" Height="65">
+              <Path Data="M0,64 Q22,48 39,51 Q56,53 78,35 Q99,18 118,29 Q134,37 157,19 Q170,8 186,6 M16,65 Q45,55 60,57 Q81,59 108,42 Q128,31 145,38 Q159,44 186,26" Stroke="#C5C2A2" StrokeThickness=".7"/>
+            </Canvas>
+          </Viewbox>
+          <Image Name="ArchiveBooks" Width="88" Height="70" Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center" Stretch="Uniform"/>
+          <TextBlock Text="藏页" Margin="23,0,0,2" VerticalAlignment="Center" FontFamily="Noto Serif SC, SimSun" FontSize="34" FontWeight="Bold" Foreground="#F4ECD5"/>
+        </Grid>
+      </Border>
       <Grid Grid.Row="0" Name="OtherHeader" Margin="18,0,18,3" Visibility="Collapsed"/>
       <Grid Name="Body" Grid.Row="1" Margin="14,3,11,3">
         <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-          <StackPanel Name="Rows" Margin="2,1,3,1"/>
+          <StackPanel Name="Rows" VerticalAlignment="Top" Margin="2,1,3,1"/>
         </ScrollViewer>
         <TextBlock Name="Empty" Foreground="#786F60" FontFamily="Noto Serif SC, SimSun" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <Canvas Name="ArchiveMotion" IsHitTestVisible="False" ClipToBounds="True"/>
+        <Canvas Name="ArchiveMotion" ClipToBounds="True"/>
       </Grid>
       <Border Name="Composer" Grid.Row="2" Margin="15,0,15,14" CornerRadius="10" BorderBrush="#D9D1C4" BorderThickness="1" Background="#F2EEE6">
         <DockPanel Margin="12,0,3,0">
@@ -95,6 +132,7 @@
          <Image.RenderTransform><TranslateTransform/></Image.RenderTransform>
        </Image>
       </Grid>
+      <Grid Name="FormLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="#4454564C" KeyboardNavigation.TabNavigation="Cycle"/>
     </Grid>
   </Border>
 </Window>

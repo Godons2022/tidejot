@@ -10,7 +10,7 @@ namespace Zhaoxi
         internal static bool Show(Window owner,string heading,string details,bool exitChoice)
         {
             var panel=new StackPanel {Margin=new Thickness(22)};
-            var window=new Window {Title="朝夕",Width=344,SizeToContent=SizeToContent.Height,WindowStyle=WindowStyle.None,
+            var window=new Window {Title="潮汐录",Width=344,SizeToContent=SizeToContent.Height,WindowStyle=WindowStyle.None,
                 ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Topmost=true,Background=Brushes.FloralWhite,
                 FontFamily=new FontFamily("Microsoft YaHei UI"),WindowStartupLocation=owner==null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
                 Content=new Border {Child=panel,BorderBrush=Brushes.Tan,BorderThickness=new Thickness(1)}};

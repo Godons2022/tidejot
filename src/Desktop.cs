@@ -25,6 +25,39 @@ namespace Zhaoxi
         [DllImport("user32.dll",SetLastError=true)] private static extern IntPtr SetParent(IntPtr hwnd, IntPtr parent);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+        private const int ExtendedStyle=-20,Layered=0x80000;
+        private static readonly UIntPtr AlphaHookId=new UIntPtr(1);
+        private delegate IntPtr SubclassProc(IntPtr hwnd,uint message,IntPtr w,IntPtr l,UIntPtr id,UIntPtr data);
+        private static readonly SubclassProc AlphaHook=KeepAlphaStyle;
+        [DllImport("comctl32.dll")] private static extern bool SetWindowSubclass(IntPtr hwnd,SubclassProc proc,UIntPtr id,UIntPtr data);
+        [DllImport("comctl32.dll")] private static extern bool RemoveWindowSubclass(IntPtr hwnd,SubclassProc proc,UIntPtr id);
+        [DllImport("comctl32.dll")] private static extern IntPtr DefSubclassProc(IntPtr hwnd,uint msg,IntPtr w,IntPtr l);
+        [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hwnd,uint key,byte alpha,uint flags);
+        private static IntPtr KeepAlphaStyle(IntPtr hwnd,uint message,IntPtr w,IntPtr l,UIntPtr id,UIntPtr data)
+        {
+            if(message==0x0082) RemoveWindowSubclass(hwnd,AlphaHook,id); // WM_NCDESTROY
+            IntPtr result=DefSubclassProc(hwnd,message,w,l);
+            // WPF strips WS_EX_LAYERED from STYLESTRUCT.styleNew for its opaque render target.
+            // Preserve just that flag for the compositor's constant window alpha.
+            if(message==0x007C && w==new IntPtr(ExtendedStyle))
+                Marshal.WriteInt32(l,4,Marshal.ReadInt32(l,4)|Layered);
+            return result;
+        }
+        internal static void SetTransparency(IntPtr hwnd,int percent)
+        {
+            if(hwnd==IntPtr.Zero)return;
+            int style=GetWindowLong(hwnd,ExtendedStyle);
+            percent=Math.Max(0,Math.Min(60,percent));
+            if(percent==0)
+            {
+                RemoveWindowSubclass(hwnd,AlphaHook,AlphaHookId);
+                if((style&Layered)!=0)SetWindowLong(hwnd,ExtendedStyle,style&~Layered);
+                return;
+            }
+            SetWindowSubclass(hwnd,AlphaHook,AlphaHookId,UIntPtr.Zero);
+            if((style&Layered)==0)SetWindowLong(hwnd,ExtendedStyle,style|Layered);
+            SetLayeredWindowAttributes(hwnd,0,(byte)Math.Round(255*(100-percent)/100.0),2);
+        }
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hwnd, ref Point point);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hwnd, IntPtr order, int x, int y, int w, int h, uint flags);
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern IntPtr FindWindow(string cls, string title);

@@ -47,7 +47,7 @@ namespace Zhaoxi
                 }
                 catch (Exception ex)
                 {
-                    PaperDialog.Show(null,"朝夕遇到了问题",ex.GetBaseException().Message+"\n已有记录和备份保留在程序所在文件夹。",false);
+                    PaperDialog.Show(null,"潮汐录遇到了问题",ex.GetBaseException().Message+"\n已有记录和备份保留在程序所在文件夹。",false);
                 }
             }
         }
@@ -64,7 +64,7 @@ namespace Zhaoxi
         private readonly Dictionary<Note,Border> cards = new Dictionary<Note,Border>();
 
         private static readonly string[] Periods = { "", "晨", "午", "夜" };
-        private static readonly string[] Inks = { "#807D72", "#547847", "#A37828", "#468CB4" };
+        private static readonly string[] Inks = { "#807D72", "#547847", "#A37828", "#678DAA" };
         private Note selected, editing;
         private Action undoAction;
         private string undoLabel;
@@ -103,13 +103,10 @@ namespace Zhaoxi
                     draftTimer.Stop(); draftTimer.Start();
                 }
             };
-            TextCompositionManager.AddPreviewTextInputStartHandler(input, (s,e) => composing=true);
-            TextCompositionManager.AddPreviewTextInputHandler(input, (s,e) => composing=false);
-            input.LostKeyboardFocus += delegate { composing=false; };
-            input.PreviewKeyDown += delegate(object s, KeyEventArgs e)
-            {
-                if (!composing && e.Key == Key.Enter) { Submit(); e.Handled=true; }
-            };
+            WireEntryKeys(input,e=>{if(e.Key==Key.Enter){Submit();e.Handled=true;}},value=>composing=value);
+            var formLayer=Get<Grid>("FormLayer");
+            formLayer.MouseLeftButtonDown+=(s,e)=>{if(e.OriginalSource==formLayer){CloseDateEditor();e.Handled=true;}};
+            formLayer.KeyDown+=(s,e)=>{if(e.Key==Key.Escape && !(e.OriginalSource is TextBox)){CloseDateEditor();e.Handled=true;}};
             Btn("Send").Click += delegate { Submit(); };
             Btn("Pin").Click += delegate { SwitchMode(); };
             Btn("Lock").Click += delegate { book.Locked=!book.Locked; UpdateLock(); Changed(); };
@@ -131,13 +128,16 @@ namespace Zhaoxi
             Window.Closed += delegate
             {
                 CloseFlyout(); clock.Stop(); draftTimer.Stop();
+                DismissArchiveUndo();
+                Microsoft.Win32.SystemEvents.SessionSwitch-=SessionChanged;
+                Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
                 Desktop.UnregisterHotKey(hwnd, Desktop.HotKeyId);
                 if (tray != null) { tray.Visible=false; tray.Dispose(); }
                 if (trayIcon != null) trayIcon.Dispose();
             };
-            WireMovement(); WirePages(); WireMinimalMode();
+            WireMovement(); WirePages(); WireMinimalMode(); ApplyTheme();
             clock.Interval = TimeSpan.FromSeconds(20);
-            clock.Tick += delegate { UpdateDate(); if (visibleDay!=DateTime.Today) { visibleDay=DateTime.Today; if (ideas) PageChrome(); } };
+            clock.Tick += delegate { UpdateDate(); if (visibleDay!=DateTime.Today) { visibleDay=DateTime.Today; if (ideas) PageChrome(); } NotifyToday(); };
             clock.Start(); UpdateDate(); RefreshHint(); Render();
         }
 
@@ -145,8 +145,11 @@ namespace Zhaoxi
         {
             hwnd = new WindowInteropHelper(Window).Handle;
             HwndSource.FromHwnd(hwnd).AddHook(OnMessage);
-            Register(book.Shortcut, false);
+            shortcutActive=Desktop.RegisterHotKey(hwnd,Desktop.HotKeyId,0x4003,'J');
+            if (!shortcutActive) Say("Ctrl + Alt + J 已被占用。点通知区域的潮汐录图标可以唤出。");
             CreateTray();
+            Microsoft.Win32.SystemEvents.SessionSwitch+=SessionChanged;
+            Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerChanged;
             Window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(delegate
             {
                 Desktop.Rect r;
@@ -158,15 +161,14 @@ namespace Zhaoxi
                 int y = book.Positioned ? book.Y : work.Top+32;
                 x=Math.Max(work.Left,Math.Min(x,work.Right-w));
                 y=Math.Max(work.Top,Math.Min(y,work.Bottom-h));
-                Desktop.Place(hwnd,false,x,y); Desktop.Round(hwnd); UpdatePin();
+                Desktop.Place(hwnd,false,x,y); Desktop.Round(hwnd); ApplyTransparency();UpdatePin();NotifyToday();
             }));
         }
 
         private void CreateTray()
         {
-            using (Stream icon = Asset("app.ico"))
-            using (var original = new System.Drawing.Icon(icon)) trayIcon=(System.Drawing.Icon)original.Clone();
-            tray = new Forms.NotifyIcon { Icon=trayIcon, Text="朝夕 · 桌面便笺" };
+            tray = new Forms.NotifyIcon { Text="潮汐录 · 桌面便笺" };
+            UpdateTrayArt();
             tray.MouseClick += (s,e) =>
             {
                 if (e.Button==Forms.MouseButtons.Left) Summon();
@@ -190,6 +192,11 @@ namespace Zhaoxi
         }
         private void FocusPage()
         {
+            if (Get<Grid>("FormLayer").IsVisible)
+            {
+                if (!Get<Grid>("FormLayer").IsKeyboardFocusWithin && occasionNameField!=null) occasionNameField.Focus();
+                return;
+            }
             if (book.Minimal) { Btn("RestoreMode").Focus(); return; }
             if (archive) { Btn("More").Focus(); return; }
             input.Focus(); Keyboard.Focus(input); input.CaretIndex=input.Text.Length;
@@ -204,6 +211,7 @@ namespace Zhaoxi
             floating=!floating;
             Desktop.Place(hwnd,floating,r.Left,r.Top);
             Desktop.Round(hwnd);
+            ApplyTransparency();
             if (floating)
             {
                 Desktop.SetForegroundWindow(hwnd); Window.Activate();
@@ -213,21 +221,6 @@ namespace Zhaoxi
             UpdatePin();
         }
 
-        private bool Register(string key, bool change)
-        {
-            string old=book.Shortcut;
-            if (key.Length!=1 || key[0]<'A' || key[0]>'Z') key="J";
-            if (shortcutActive) Desktop.UnregisterHotKey(hwnd,Desktop.HotKeyId);
-            shortcutActive=Desktop.RegisterHotKey(hwnd,Desktop.HotKeyId,0x4003,key[0]);
-            if (!shortcutActive)
-            {
-                if (change && key!=old && old.Length==1) shortcutActive=Desktop.RegisterHotKey(hwnd,Desktop.HotKeyId,0x4003,old[0]);
-                Say("快捷键已被占用，可在「更多」里换一个。"); return false;
-            }
-            book.Shortcut=key;
-            if (change) { ClearNotice(); Changed(); UpdatePin(); }
-            return true;
-        }
         private void UpdateLock()
         {
             var button=Btn("Lock");button.Content=Icon(book.Locked ? "locked" : "unlocked",14,Paint(book.Locked ? "#A77748" : "#817B6F"));
@@ -239,7 +232,7 @@ namespace Zhaoxi
             var path=Get<System.Windows.Shapes.Path>("PinPath");
             path.Fill=floating ? Paint("#CF895D") : Brushes.Transparent;
             path.Stroke=Paint(floating ? "#A86947" : "#65665B");
-            Btn("Pin").ToolTip=(floating ? "回到桌面" : "置于应用上方") + (shortcutActive ? "（Ctrl + Alt + "+book.Shortcut+"）" : "");
+            Btn("Pin").ToolTip=(floating ? "回到桌面" : "置于应用上方") + (shortcutActive ? "（Ctrl + Alt + J）" : "");
         }
         private void UpdateDate()
         {
@@ -279,16 +272,21 @@ namespace Zhaoxi
             if (note==null) return;
             if (!book.Notes.Contains(note)) return;
             bool done=note.Done;string archived=note.Archived;
+            Point? origin=null;
+            Border row;
+            if (!done && cards.TryGetValue(note,out row))
+                origin=row.TranslatePoint(new Point(row.ActualWidth-37,(row.ActualHeight-29)/2),Get<Canvas>("ArchiveMotion"));
             RememberUndo("撤销上次归档操作",()=>SetArchived(note,done,archived));
             SetArchived(note,!done,done ? null : StampNow());
+            if(origin.HasValue)ShowArchiveUndo(origin.Value);
         }
         private void RememberUndo(string label,Action action)
         {
-            undoLabel=label;undoAction=action;
+            DismissArchiveUndo();undoLabel=label;undoAction=action;
         }
         private void UndoLastChange()
         {
-            var action=undoAction;undoAction=null;undoLabel=null;
+            DismissArchiveUndo();var action=undoAction;undoAction=null;undoLabel=null;
             if (action!=null) action();
         }
         private void SetArchived(Note note,bool done,string date)
@@ -307,10 +305,10 @@ namespace Zhaoxi
         }
         private void OnKey(object sender, KeyEventArgs e)
         {
-            if (book.Minimal || (editor!=null && editor.IsKeyboardFocusWithin)) return;
+            if (Get<Grid>("FormLayer").IsVisible || book.Minimal || (editor!=null && editor.IsKeyboardFocusWithin)) return;
             var key=e.Key==Key.System ? e.SystemKey : e.Key;
             if (Keyboard.Modifiers==ModifierKeys.Alt && (key==Key.Right || key==Key.Left))
-            { Navigate(key==Key.Right ? Sheet.Ideas : Sheet.Today); e.Handled=true; return; }
+            { Navigate(AdjacentPage(key==Key.Right ? 1 : -1)); e.Handled=true; return; }
             if (key==Key.Z && Keyboard.Modifiers==ModifierKeys.Control && undoAction!=null &&
                 (!input.IsKeyboardFocusWithin || (undoLabel=="撤销删除" && input.Text.Length==0)))
             { UndoLastChange(); e.Handled=true; return; }

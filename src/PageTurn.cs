@@ -19,6 +19,7 @@ namespace Zhaoxi
             var button=Btn("SwitchPage");
             bool toIdeas=sheet==Sheet.Today;
             string title=toIdeas ? "打开灵感" : "返回手记";
+            button.ToolTip=archive ? title : title+(toIdeas ? "（Alt + →）" : "（Alt + ←）");
             if (AutomationProperties.GetName(button)==title) return;
             var ink=Paint("#575346");
             var canvas=new Canvas {Width=21,Height=21};
@@ -38,7 +39,7 @@ namespace Zhaoxi
                 line("M6.4,3.7 V15.2 M3.5,15.7 Q4.2,14.9 5.5,15 H16.3",ink,null,1);
                 line("M11,3.6 H14 V9.5 L12.5,8.4 L11,9.5 Z",null,Paint("#A77D51"),0);
             }
-            button.Content=canvas;button.ToolTip=title+(toIdeas ? "（Alt + →）" : "（Alt + ←）");
+            button.Content=canvas;
             AutomationProperties.SetName(button,title);
         }
         private BitmapSource CapturePage()
@@ -54,31 +55,41 @@ namespace Zhaoxi
             using(var ctx=visual.RenderOpen())
             {
                 var area=new Rect(viewport.RenderSize);
-                ctx.DrawRectangle(Paint("#FAF7F1"),null,area);
+                ctx.DrawRectangle(Paint(Palette.Paper),null,area);
                 ctx.DrawRectangle(new VisualBrush(viewport){Stretch=Stretch.Fill},null,area);
             }
             frame.Render(visual);frame.Freeze();return frame;
         }
-        private void TurnPage(BitmapSource frame,int direction)
+        private TranslateTransform PageOffset {get{return (TranslateTransform)Get<Grid>("PageContent").RenderTransform;}}
+        private Image SlideImage {get{return Get<Image>("PreviousPage");}}
+        private TranslateTransform ImageOffset {get{return (TranslateTransform)SlideImage.RenderTransform;}}
+        private int slideVersion;
+        private Sheet? settlingNeighbor;
+        private void ResetSlide()
         {
-            var content=Get<Grid>("PageContent");
-            var previous=Get<Image>("PreviousPage");
-            var incoming=(TranslateTransform)content.RenderTransform;
-            var outgoing=(TranslateTransform)previous.RenderTransform;
-            incoming.BeginAnimation(TranslateTransform.XProperty,null);
-            outgoing.BeginAnimation(TranslateTransform.XProperty,null);
-            previous.BeginAnimation(UIElement.OpacityProperty,null);
-            previous.Source=frame;previous.Visibility=frame==null ? Visibility.Collapsed : Visibility.Visible;
-            if (frame==null) return;
-            const int duration=180;
-            incoming.BeginAnimation(TranslateTransform.XProperty,Ease(direction*7,0,duration));
-            outgoing.BeginAnimation(TranslateTransform.XProperty,Ease(0,-direction*4,duration));
-            var fade=Ease(1,0,duration);
-            fade.Completed+=(s,e)=>{
-                if (!Object.ReferenceEquals(previous.Source,frame)) return;
-                previous.Visibility=Visibility.Collapsed;previous.Source=null;
-            };
-            previous.BeginAnimation(UIElement.OpacityProperty,fade);
+            slideVersion++;settlingNeighbor=null;
+            PageOffset.BeginAnimation(TranslateTransform.XProperty,null);PageOffset.X=0;
+            ImageOffset.BeginAnimation(TranslateTransform.XProperty,null);ImageOffset.X=0;
+            SlideImage.Source=null;SlideImage.Visibility=Visibility.Collapsed;
+        }
+        private void SlideIn(BitmapSource frame,Sheet origin,double carried)
+        {
+            if(frame==null) return;
+            int direction=Math.Sign((int)sheet-(int)origin);
+            double width=Get<Grid>("PageViewport").ActualWidth;
+            SlideImage.Source=frame;SlideImage.Visibility=Visibility.Visible;
+            AnimatePair(direction*width+carried,0,carried,-direction*width,origin);
+        }
+        private void AnimatePair(double liveFrom,double liveTo,double imageFrom,double imageTo,Sheet neighbor)
+        {
+            int version=++slideVersion;settlingNeighbor=neighbor;
+            double fraction=Math.Abs(liveFrom-liveTo)/Math.Max(1,Get<Grid>("PageViewport").ActualWidth);
+            int ms=(int)(115+145*Math.Min(1,fraction));
+            var slide=Ease(liveFrom,liveTo,ms);
+            slide.Completed+=(s,e)=>{if(version==slideVersion)ResetSlide();};
+            PageOffset.X=liveTo;ImageOffset.X=imageTo;
+            PageOffset.BeginAnimation(TranslateTransform.XProperty,slide);
+            ImageOffset.BeginAnimation(TranslateTransform.XProperty,Ease(imageFrom,imageTo,ms));
         }
     }
 }
