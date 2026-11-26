@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="潮汐录" Width="394" Height="434"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="潮汐笺" Width="394" Height="434"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         FontFamily="Microsoft YaHei UI" Foreground="#292820" FontSize="14" Background="#FAF7F1"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
@@ -89,7 +89,7 @@
           <Image.OpacityMask><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#00FFFFFF"/><GradientStop Offset=".22" Color="White"/><GradientStop Offset=".85" Color="White"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush></Image.OpacityMask>
         </Image>
         <StackPanel Margin="24,0,0,2" VerticalAlignment="Center" HorizontalAlignment="Left">
-          <TextBlock Name="Heading" Text="潮汐录" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="35" LineStackingStrategy="BlockLineHeight" LineHeight="45" Foreground="#24221D"/>
+          <TextBlock Name="Heading" Text="潮汐笺" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="35" LineStackingStrategy="BlockLineHeight" LineHeight="45" Foreground="#24221D"/>
           <TextBlock Name="DateLine" Margin="1,2,0,0" FontFamily="Noto Serif SC, SimSun" FontWeight="SemiBold" FontSize="13.5" Foreground="#484339"/>
         </StackPanel>
       </Grid>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1320" height="442" viewBox="0 0 1320 442" role="img" aria-labelledby="name description">
-  <title id="name">潮汐录 · Windows 桌面便笺</title>
-  <desc id="description">黛绿色线装封面上烫着「潮汐录」。右侧摊开一幅折页山水，日头从薄雾里的青山上升起。</desc>
+  <title id="name">潮汐笺 · Windows 桌面便笺</title>
+  <desc id="description">黛绿色线装封面上烫着「潮汐笺」。右侧摊开一幅折页山水，日头从薄雾里的青山上升起。</desc>
   <defs>
     <linearGradient id="cloth" x2=".94" y2="1" gradientUnits="objectBoundingBox">
       <stop stop-color="#304941"/><stop offset=".56" stop-color="#253e35"/><stop offset="1" stop-color="#192f29"/>
@@ -32,7 +32,7 @@
     <path d="M4 55L25 65V162 M4 262L25 272V367" fill="none" stroke="#e3d7b2" stroke-width=".75"/>
     <path transform="translate(82,44) scale(.8)" fill="#ded2ad" d="M4,38 C13,38 18,32 22,24 C27,14 34,8 46,8 C50,8 55,9 59,12 C50,12 45,16 45,22 C45,26 48,28 52,27 C49,33 40,34 36,29 C33,25 34,20 37,17 C32,19 29,23 26,29 C22,37 15,42 4,42 Z M5,47 C16,48 22,43 30,39 C38,35 46,35 53,38 C47,38 43,40 39,43 C33,48 27,54 17,55 C12,55 8,53 5,51 Z"/>
     <path d="M85 103H371" stroke="#bcba95" opacity=".46"/>
-    <text x="76" y="273" fill="url(#foil)" font-family="SimSun,'Noto Serif CJK SC',serif" font-weight="bold" font-size="103" letter-spacing="2">潮汐录</text>
+    <text x="76" y="273" fill="url(#foil)" font-family="SimSun,'Noto Serif CJK SC',serif" font-weight="bold" font-size="103" letter-spacing="2">潮汐笺</text>
     <g fill="#d4ceba" font-family="'Microsoft YaHei',sans-serif"><text x="86" y="363" font-size="22" letter-spacing="4">桌面便笺</text><text x="86" y="388" font-family="Georgia,serif" font-size="13" letter-spacing="2.3">FOR WINDOWS</text></g>
     <g transform="translate(1232 330)" stroke="#9e4933" fill="none"><rect width="43" height="55" rx="4" stroke-width="2.6"/><rect x="3.8" y="3.8" width="35.4" height="47.4" rx="2" stroke-width=".75"/></g>
     <text x="1254" y="352" text-anchor="middle" fill="#99422f" font-family="SimSun,serif" font-size="18" font-weight="bold">手<tspan x="1254" dy="21">记</tspan></text>

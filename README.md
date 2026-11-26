@@ -1,10 +1,10 @@
-# 潮汐录
+# 潮汐笺 · TideJot
 
-<img src="assets/readme/cover.png" width="100%" alt="潮汐录的黛绿线装封面与日出山水折页">
+<img src="assets/readme/cover.png" width="100%" alt="潮汐笺的黛绿线装封面与日出山水折页">
 
-潮汐录是一张放在 Windows 桌面上的便笺。手记记录待办，灵感收下临时想到的点子，藏页保存做完的事。记录保存在电脑上，解压即可使用。
+潮汐笺是一张放在 Windows 桌面上的便笺。手记记录待办，灵感收下临时想到的点子，藏页保存做完的事。记录保存在电脑上，解压即可使用。
 
-**[下载 Windows 版](https://github.com/Godons2022/zhaoxi/releases/latest)**　·　[版本记录](https://github.com/Godons2022/zhaoxi/releases)　·　[反馈问题](https://github.com/Godons2022/zhaoxi/issues)
+**[下载 Windows 版](https://github.com/Godons2022/tidejot/releases/latest)**　·　[版本记录](https://github.com/Godons2022/tidejot/releases)　·　[反馈问题](https://github.com/Godons2022/tidejot/issues)
 
 ## 功能演示
 
@@ -60,14 +60,14 @@
 
 ## 下载与使用
 
-1. 在[发行页](https://github.com/Godons2022/zhaoxi/releases/latest)下载 Windows ZIP 压缩包。
-2. 解压到有写入权限的文件夹，双击 `潮汐录.exe`。
+1. 在[发行页](https://github.com/Godons2022/tidejot/releases/latest)下载 Windows ZIP 压缩包。
+2. 解压到有写入权限的文件夹，双击 `潮汐笺.exe`。
 3. 在手记底部输入第一条待办。需要登录电脑时自动打开，可以在「更多选项」中启用「开机自启」。
 
 | 操作 | 方式 |
 | --- | --- |
 | 唤到其他应用前方 / 放回桌面 | `Ctrl + Alt + J` |
-| 从通知区域唤出 / 打开设置 | 左键 / 右键单击潮汐录图标 |
+| 从通知区域唤出 / 打开设置 | 左键 / 右键单击潮汐笺图标 |
 | 修改记录 | 双击一行，回车保存，Esc 取消 |
 | 删除记录 | 编辑时清空文字并保存 |
 | 归档 / 从藏页放回 | 向左拖动一行或单击鼠标中键归档，在藏页右键选择放回 |
@@ -75,11 +75,11 @@
 
 ## 数据与升级
 
-记录、草稿和外观设置保存在程序旁的 `潮汐录数据.json`，`.bak` 保存上一次写入前的副本。旧版「朝夕」用户可以退出程序，把新版 EXE 放入原文件夹，继续使用已有的 `朝夕数据.json`。换电脑时，退出后复制整个文件夹即可。
+记录、草稿和外观设置保存在程序旁的 `潮汐笺数据.json`，`.bak` 保存上一次写入前的副本。旧版「朝夕」和「潮汐录」用户可以退出程序，把新版 EXE 放入原文件夹，继续使用原有数据文件。换电脑时，退出后复制整个文件夹即可。
 
 ## 项目结构与构建
 
-潮汐录使用 C#、WPF 和 .NET Framework。Windows 桌面嵌入、全局快捷键与通知区域图标由原生窗口接口和 WinForms 提供。
+潮汐笺使用 C#、WPF 和 .NET Framework。Windows 桌面嵌入、全局快捷键与通知区域图标由原生窗口接口和 WinForms 提供。
 
 | 文件 | 职责 |
 | --- | --- |
@@ -88,7 +88,7 @@
 | [OccasionDates.cs](src/OccasionDates.cs)、[LunarDates.cs](src/LunarDates.cs) | 重要日排序、公农历换算与年度重复 |
 | [Desktop.cs](src/Desktop.cs)、[Store.cs](src/Store.cs) | 桌面窗口管理、本地数据读写 |
 
-在 Windows PowerShell 中运行以下命令。脚本使用系统的 .NET Framework 编译器和 WPF 程序集，输出为 `bin\潮汐录.exe`。
+在 Windows PowerShell 中运行以下命令。脚本使用系统的 .NET Framework 编译器和 WPF 程序集，输出为 `bin\潮汐笺.exe`。
 
 ```powershell
 .\build.ps1

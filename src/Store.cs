@@ -50,7 +50,8 @@ namespace Zhaoxi
     internal static class Store
     {
         private static readonly string FileName = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-            File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"朝夕数据.json")) ? "朝夕数据.json" : "潮汐录数据.json");
+            File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"朝夕数据.json")) ? "朝夕数据.json" :
+            File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"潮汐录数据.json")) ? "潮汐录数据.json" : "潮汐笺数据.json");
         private static readonly DataContractJsonSerializer Serializer = new DataContractJsonSerializer(typeof(Journal));
 
         public static Journal Load()

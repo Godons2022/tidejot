@@ -47,7 +47,7 @@ namespace Zhaoxi
                 }
                 catch (Exception ex)
                 {
-                    PaperDialog.Show(null,"潮汐录遇到了问题",ex.GetBaseException().Message+"\n已有记录和备份保留在程序所在文件夹。",false);
+                    PaperDialog.Show(null,"潮汐笺遇到了问题",ex.GetBaseException().Message+"\n已有记录和备份保留在程序所在文件夹。",false);
                 }
             }
         }
@@ -146,7 +146,7 @@ namespace Zhaoxi
             hwnd = new WindowInteropHelper(Window).Handle;
             HwndSource.FromHwnd(hwnd).AddHook(OnMessage);
             shortcutActive=Desktop.RegisterHotKey(hwnd,Desktop.HotKeyId,0x4003,'J');
-            if (!shortcutActive) Say("Ctrl + Alt + J 已被占用。点通知区域的潮汐录图标可以唤出。");
+            if (!shortcutActive) Say("Ctrl + Alt + J 已被占用。点通知区域的潮汐笺图标可以唤出。");
             CreateTray();
             Microsoft.Win32.SystemEvents.SessionSwitch+=SessionChanged;
             Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerChanged;
@@ -167,7 +167,7 @@ namespace Zhaoxi
 
         private void CreateTray()
         {
-            tray = new Forms.NotifyIcon { Text="潮汐录 · 桌面便笺" };
+            tray = new Forms.NotifyIcon { Text="潮汐笺 · 桌面便笺" };
             UpdateTrayArt();
             tray.MouseClick += (s,e) =>
             {

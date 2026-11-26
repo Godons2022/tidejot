@@ -33,7 +33,7 @@ namespace Zhaoxi
             string message=String.Join("、",due.Take(3).Select(o=>o.Title));
             if(message.Length>170)message=message.Substring(0,169)+"…";
             if(due.Count>3)message+=" 等 "+due.Count+" 个重要日";
-            notify("潮汐录 · 今天的重要日",message);
+            notify("潮汐笺 · 今天的重要日",message);
             foreach(var item in due)item.LastReminderDay=key;
             Changed();
         }

@@ -145,7 +145,7 @@ namespace Zhaoxi
             var bottomRight=units.Transform(new Point(area.Right,area.Bottom));
             host.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
             var size=host.DesiredSize;
-            var menu=new Window {Title="潮汐录设置",Content=host,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
+            var menu=new Window {Title="潮汐笺设置",Content=host,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
                 WindowStartupLocation=WindowStartupLocation.Manual,SizeToContent=SizeToContent.WidthAndHeight,
                 AllowsTransparency=true,Background=Brushes.Transparent,ShowInTaskbar=false,Topmost=true,
                 Left=Math.Max(topLeft.X,Math.Min(pointer.X-6,bottomRight.X-size.Width)),
@@ -221,7 +221,7 @@ namespace Zhaoxi
                 AddTransparency(panel);
                 panel.Children.Add(MenuAction("恢复基础模式","expand",()=>SetMinimal(false)));
                 panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
-                panel.Children.Add(MenuAction("退出潮汐录","exit",()=>Window.Close()));
+                panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));
                 ShowPanel(Btn("RestoreMode"),panel,atPointer,true,atPointer);return;
             }
             if (atPointer) panel.Children.Add(MenuAction("极简模式","minimal",()=>SetMinimal(true)));
@@ -237,7 +237,7 @@ namespace Zhaoxi
             panel.Children.Add(Rule());
             AddLoginOption(panel);
             if (atPointer) panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
-            panel.Children.Add(MenuAction("退出潮汐录","exit",()=>Window.Close()));
+            panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));
             ShowPanel(Btn("More"),panel,atPointer,true,atPointer);
         }
         private void RowMenu(Note note,FrameworkElement anchor,bool pointer)
