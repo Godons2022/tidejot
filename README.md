@@ -1,4 +1,4 @@
-# 潮汐录 · Tide Log
+# 潮汐录
 
 <img src="assets/readme/cover.png" width="100%" alt="潮汐录的黛绿线装封面与日出山水折页">
 
