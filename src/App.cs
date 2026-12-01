@@ -71,6 +71,8 @@ namespace Zhaoxi
         private bool composing, shortcutActive, floating, dirty, failed;
         private IntPtr hwnd, previous;
         private Forms.NotifyIcon tray;
+        private readonly DispatcherTimer trayClickTimer=new DispatcherTimer();
+        private bool trayDoubleClick;
         private System.Drawing.Icon trayIcon;
 
         private T Get<T>(string name) where T : FrameworkElement { return (T)Window.FindName(name); }
@@ -129,7 +131,7 @@ namespace Zhaoxi
             };
             Window.Closed += delegate
             {
-                CloseFlyout(); clock.Stop(); draftTimer.Stop();
+                CloseFlyout(); clock.Stop(); draftTimer.Stop();trayClickTimer.Stop();
                 DismissArchiveUndo();
                 Microsoft.Win32.SystemEvents.SessionSwitch-=SessionChanged;
                 Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
@@ -171,10 +173,23 @@ namespace Zhaoxi
         {
             tray = new Forms.NotifyIcon { Text="潮汐笺 · 桌面便笺" };
             UpdateTrayArt();
-            tray.MouseClick += (s,e) =>
+            // Activating on the first release closes Explorer's overflow panel. The
+            // second click can then land on whichever application was underneath.
+            trayClickTimer.Interval=TimeSpan.FromMilliseconds(Forms.SystemInformation.DoubleClickTime);
+            trayClickTimer.Tick+=(s,e)=>{trayClickTimer.Stop();Summon();};
+            tray.MouseDoubleClick+=(s,e)=>{
+                if(e.Button==Forms.MouseButtons.Left){trayClickTimer.Stop();trayDoubleClick=true;}
+            };
+            tray.MouseUp += (s,e) =>
             {
-                if (e.Button==Forms.MouseButtons.Left) Summon();
-                else if (e.Button==Forms.MouseButtons.Right) More(true);
+                trayClickTimer.Stop();
+                if(e.Button==Forms.MouseButtons.Left)
+                {
+                    if(trayDoubleClick) Summon();
+                    else trayClickTimer.Start();
+                }
+                else if(e.Button==Forms.MouseButtons.Right) ShowTrayMenu();
+                trayDoubleClick=false;
             };
             tray.Visible=true;
         }
@@ -189,8 +204,7 @@ namespace Zhaoxi
 
         internal void Summon()
         {
-            if (!floating) SwitchMode();
-            else { Desktop.SetForegroundWindow(hwnd); Window.Activate(); FocusPage(); }
+            SetFloating(true);
         }
         private void FocusPage()
         {
@@ -205,19 +219,38 @@ namespace Zhaoxi
         }
         private void SwitchMode()
         {
+            SetFloating(!floating);
+        }
+        private void SetFloating(bool showAbove)
+        {
             if (hwnd==IntPtr.Zero) return;
+            if(showAbove)
+            {
+                if(!Window.IsVisible) Window.Show();
+                if(Window.WindowState==WindowState.Minimized) Window.WindowState=WindowState.Normal;
+            }
             Desktop.Rect r;
-            Desktop.GetWindowRect(hwnd,out r);
-            CloseFlyout(); EndEdit(true);
-            if (!floating) previous=Desktop.GetForegroundWindow();
-            floating=!floating;
+            if(!Desktop.GetWindowRect(hwnd,out r)) return;
+            CloseFlyout();
+            if(floating!=showAbove) EndEdit(true);
+            if (!floating && showAbove) previous=Desktop.GetForegroundWindow();
+            floating=showAbove;
+            if(floating)
+            {
+                var work=Forms.Screen.FromHandle(hwnd).WorkingArea;
+                int width=r.Right-r.Left,height=r.Bottom-r.Top;
+                r.Left=Math.Max(work.Left,Math.Min(r.Left,work.Right-width));
+                r.Top=Math.Max(work.Top,Math.Min(r.Top,work.Bottom-height));
+            }
             Desktop.Place(hwnd,floating,r.Left,r.Top);
             Desktop.Round(hwnd);
             ApplyTransparency();
             if (floating)
             {
                 Desktop.SetForegroundWindow(hwnd); Window.Activate();
-                Window.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(FocusPage));
+                Window.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {
+                    if(editor!=null) editor.Focus(); else FocusPage();
+                }));
             }
             else if (previous!=hwnd && Desktop.IsWindow(previous)) Desktop.SetForegroundWindow(previous);
             UpdatePin();
@@ -230,12 +263,20 @@ namespace Zhaoxi
             AutomationProperties.SetName(button,(string)button.ToolTip);
             UpdateResizeHandles();
         }
+        private string PinLabel {get{return floating ? "取消置顶" : "置顶";}}
+        private System.Windows.Shapes.Path PinIcon(double size)
+        {
+            var pin=Icon("pin",size,Paint(floating ? Palette.Accent : "#65665B"));
+            pin.Fill=floating ? Paint(Palette.Line) : Brushes.Transparent;
+            pin.RenderTransformOrigin=new Point(.5,.5);
+            pin.RenderTransform=new RotateTransform(floating ? 0 : 27);
+            return pin;
+        }
         private void UpdatePin()
         {
-            var path=Get<System.Windows.Shapes.Path>("PinPath");
-            path.Fill=floating ? Paint("#CF895D") : Brushes.Transparent;
-            path.Stroke=Paint(floating ? "#A86947" : "#65665B");
-            Btn("Pin").ToolTip=(floating ? "回到桌面" : "置于应用上方") + (shortcutActive ? "（Ctrl + Alt + J）" : "");
+            var button=Btn("Pin");button.Content=PinIcon(17);
+            button.ToolTip=PinLabel + (shortcutActive ? "（Ctrl + Alt + J）" : "");
+            AutomationProperties.SetName(button,PinLabel);
         }
         private void UpdateDate()
         {

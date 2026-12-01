@@ -44,6 +44,7 @@ namespace Zhaoxi
             Get<TextBlock>("SheetName").Foreground=Paint(p.Deep);
             Get<TextBlock>("Heading").Foreground=Paint(p.Deep);
             input.CaretBrush=Paint(p.Accent);
+            UpdatePin();
             if(tray!=null) UpdateTrayArt();
         }
         private static readonly string[] TrayFiles={"bay.ico","sand.ico","dusk.ico","mist.ico"};
@@ -83,11 +84,14 @@ namespace Zhaoxi
             group.Children.Add(new Path{Data=(Geometry)Window.FindResource("TideMark"),Stretch=Stretch.Uniform,
                 Width=32,Height=32,Fill=Paint("#F5EDDB")});
             var name=Label("潮汐笺",21,Paint("#F5EDDB"));name.FontFamily=Serif;name.FontWeight=FontWeights.Bold;
-            name.Margin=new Thickness(9,0,0,0);group.Children.Add(name);panel.Children.Add(group);
+            var names=new StackPanel{Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+            names.Children.Add(name);
+            var english=Label("TideJot",12,Paint("#E2E5D8"));english.FontFamily=new FontFamily("Georgia");
+            names.Children.Add(english);group.Children.Add(names);panel.Children.Add(group);
             var card=new Border{Height=62,Child=panel,Margin=new Thickness(3,2,3,5),CornerRadius=new CornerRadius(9),
                 Cursor=Cursors.Hand,Focusable=true,ToolTip="双击打开 GitHub 主页"};
             card.SetResourceReference(Border.BackgroundProperty,"TideCover");
-            AutomationProperties.SetName(card,"潮汐笺 · GitHub 主页");
+            AutomationProperties.SetName(card,"潮汐笺 TideJot · GitHub 主页");
             Action open=()=>{
                 try{CloseFlyout();Process.Start(new ProcessStartInfo("https://github.com/Godons2022/tidejot"){UseShellExecute=true});}
                 catch(System.ComponentModel.Win32Exception){Say("无法打开默认浏览器。");}

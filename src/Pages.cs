@@ -36,7 +36,6 @@ namespace Zhaoxi
         {
             WirePageSwipe();
             Get<Image>("ArchiveBooks").Source=Illustration("book",88,70).Source;
-            Btn("SwitchPage").Click+=(s,e)=>Navigate(sheet==Sheet.Today ? Sheet.Ideas : Sheet.Today);
         }
         private Sheet AdjacentPage(int direction)
         {
@@ -45,10 +44,11 @@ namespace Zhaoxi
         private void Navigate(Sheet target)
         {
             if (book.Minimal || sheet==target) return;
-            CloseDateEditor();CloseFlyout();EndEdit(true);CancelDrag();
+            CloseDateEditor();CloseFlyout();EndEdit(true);
             var previousSheet=sheet;
             bool follow=trackingPageSwipe && previewTarget==target && dragFrame!=null;
             var previousFrame=follow ? dragFrame : CapturePage();
+            CancelDrag();
             double carried=follow ? PageOffset.X : 0;
             FinishPageSwipe(false);
             ResetSlide();
@@ -81,7 +81,6 @@ namespace Zhaoxi
             body.Margin=archive ? new Thickness(22,3,18,12) : new Thickness(14,3,11,3);
             ApplyModeLayout();
             Get<TextBlock>("SheetName").Text=archive ? "藏页" : ideas ? "灵感" : "手记";
-            UpdateNavigation();
             paintedSheet=sheet;
             Get<TextBlock>("Hint").Text=ideas ? "记下刚才的想法…" : "记下一件事…";
             AutomationProperties.SetName(input,ideas ? "记录灵感" : "记录内容");

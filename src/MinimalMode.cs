@@ -192,18 +192,27 @@ namespace Zhaoxi
             Get<Border>("ResizeTopLeft").IsHitTestVisible=Get<Border>("ResizeTopRight").IsHitTestVisible=
                 Get<Border>("ResizeBottomLeft").IsHitTestVisible=Get<Border>("ResizeBottomRight").IsHitTestVisible=heightEnabled;
         }
-        private void MoveToJournal(Note note)
+        private void TransferNote(Note note)
         {
             EndEdit(true);
             int old=book.Notes.IndexOf(note);
-            if (!note.Idea || old<0) return;
-            bool done=note.Done;string archived=note.Archived,period=note.Period;
-            RememberUndo("撤销移入手记",()=>{
-                book.Notes.Remove(note);note.Idea=true;note.Done=done;note.Archived=archived;note.Period=period;
+            if (old<0) return;
+            bool wasIdea=note.Idea,done=note.Done;string archived=note.Archived;
+            Sheet target=wasIdea ? Sheet.Today : Sheet.Ideas;
+            RememberUndo(wasIdea ? "撤销移入手记" : "撤销移入灵感",()=>{
+                book.Notes.Remove(note);note.Idea=wasIdea;note.Done=done;note.Archived=archived;
                 book.Notes.Insert(Math.Min(old,book.Notes.Count),note);Changed();Render();
             });
-            book.Notes.RemoveAt(old);note.Idea=false;note.Done=false;note.Archived=null;note.Period="";
-            book.Notes.Add(note);selected=null;Changed();Render();
+            book.Notes.RemoveAt(old);note.Idea=!wasIdea;note.Done=false;note.Archived=null;
+            book.Notes.Add(note);selected=null;Changed();
+            Navigate(target);
+            var row=cards[note];
+            Get<ScrollViewer>("Scroll").ScrollToEnd();row.BringIntoView();row.Focus();
+            if(SystemParameters.ClientAreaAnimation)
+            {
+                var wash=(SolidColorBrush)row.Background;
+                wash.BeginAnimation(Brush.OpacityProperty,Ease(.32,(double)wash.GetAnimationBaseValue(Brush.OpacityProperty),680));
+            }
         }
     }
 }

@@ -18,7 +18,7 @@ namespace Zhaoxi
         private Point dragOrigin;
         private int dropIndex;
         private bool dragging, horizontalDrag;
-        private const double ArchiveDistance=80;
+        private const double RowSwipeDistance=80;
         private Border insertionLine;
         private List<Note> page;
         private TextBox editor;
@@ -80,8 +80,12 @@ namespace Zhaoxi
             stamp.Click+=(s,e)=>PeriodMenu(note,stamp);
             Grid.SetColumn(title,1); Grid.SetColumn(stamp,2);
             layout.Children.Add(lead); layout.Children.Add(title); if (!ideas) layout.Children.Add(stamp);
-            var pocket=new Border {Visibility=Visibility.Collapsed,HorizontalAlignment=HorizontalAlignment.Right,
-                CornerRadius=new CornerRadius(6),IsHitTestVisible=false,ClipToBounds=true,Child=new ArchiveBox()};
+            layout.ClipToBounds=true;
+            var destination=Label(ideas ? "手记" : "灵感",12,Paint(Palette.Deep));
+            destination.Margin=new Thickness(5,0,0,0);
+            var cue=new RowSwipeCue(new TransferGlyph(ideas,Paint(Palette.Line),Paint(Palette.Surface),Paint(Palette.Deep)),destination);
+            var pocket=new Border {Width=0,HorizontalAlignment=HorizontalAlignment.Right,Background=Paint(Palette.Surface),
+                CornerRadius=new CornerRadius(6),IsHitTestVisible=false,ClipToBounds=true,Child=cue};
             Grid.SetColumnSpan(pocket,3);Panel.SetZIndex(pocket,-1);layout.Children.Add(pocket);
             card.ToolTip=DateDetails(note);
             card.Child=layout; cards[note]=card; rows.Children.Add(card);
@@ -236,13 +240,9 @@ namespace Zhaoxi
                 if (horizontalDrag)
                 {
                     double dx=e.GetPosition(rows).X-dragOrigin.X;
-                    CancelDrag();
-                    if(dx<=-ArchiveDistance)Mark(note);
-                    else if(dx>=ArchiveDistance && note.Idea)
-                    {
-                        MoveToJournal(note);Navigate(Sheet.Today);
-                        Get<ScrollViewer>("Scroll").ScrollToEnd();cards[note].BringIntoView();Reveal(cards[note]);
-                    }
+                    if(dx>=RowSwipeDistance) TransferNote(note);
+                    else if(dx<=-RowSwipeDistance) {CancelDrag();Mark(note);}
+                    else CancelDrag(true);
                     e.Handled=true;return;
                 }
                 double visualTop=LayoutInformation.GetLayoutSlot(cards[note]).Top+((TranslateTransform)cards[note].RenderTransform).Y;
@@ -274,15 +274,22 @@ namespace Zhaoxi
                 dragging=true;
                 var content=(Grid)cards[dragCandidate].Child;
                 var pocket=(Border)content.Children[content.Children.Count-1];
-                bool transfer=dx>0 && dragCandidate.Idea;
-                double reveal=Math.Max(0,Math.Min(transfer ? dx : -dx,ArchiveDistance+18));
-                var box=(ArchiveBox)pocket.Child;
-                if(box.Journal!=transfer){box.Journal=transfer;box.InvalidateVisual();}
-                pocket.HorizontalAlignment=transfer ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                box.Progress=SystemParameters.ClientAreaAnimation ? Math.Min(1,reveal/ArchiveDistance) : (reveal>=ArchiveDistance ? 1 : 0);
-                pocket.Width=reveal; pocket.Visibility=reveal>10 ? Visibility.Visible : Visibility.Collapsed;
-                pocket.Background=transfer ? Paint(reveal>=ArchiveDistance ? Palette.Line : Palette.Surface) : Paint(reveal>=ArchiveDistance ? "#CDD8BC" : "#E9EBDF");
-                for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=new TranslateTransform(transfer ? reveal : -reveal,0);
+                double pull=Math.Abs(dx);
+                double reveal=Math.Min(pull,RowSwipeDistance)+Math.Min(18,Math.Max(0,pull-RowSwipeDistance)*.22);
+                double progress=Math.Min(1,pull/RowSwipeDistance);
+                pocket.BeginAnimation(FrameworkElement.WidthProperty,null);
+                pocket.Width=reveal;
+                pocket.HorizontalAlignment=dx>0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                pocket.Background=Paint(progress>=1 ? Palette.Line : Palette.Surface);
+                var cue=(RowSwipeCue)pocket.Child;
+                cue.SetDirection(dx>0);
+                var glyph=cue.Glyph;
+                glyph.BeginAnimation(SwipeGlyph.ProgressProperty,null);
+                glyph.Progress=SystemParameters.ClientAreaAnimation ? progress : 1;
+                cue.Opacity=SystemParameters.ClientAreaAnimation ? progress : 1;
+                var scale=(ScaleTransform)cue.RenderTransform;
+                scale.ScaleX=scale.ScaleY=SystemParameters.ClientAreaAnimation ? .8+.2*progress : 1;
+                for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=new TranslateTransform(Math.Sign(dx)*reveal,0);
                 return;
             }
             double mouse=e.GetPosition(scroll).Y;
@@ -326,7 +333,7 @@ namespace Zhaoxi
             var point=rows.TranslatePoint(new Point(7,top),overlay);
             insertionLine.Width=Math.Max(0,rows.ActualWidth-15);Canvas.SetLeft(insertionLine,point.X);Canvas.SetTop(insertionLine,point.Y);
         }
-        private void CancelDrag()
+        private void CancelDrag(bool settle=false)
         {
             if (dragCandidate==null) return;
             if(insertionLine!=null){Get<Canvas>("ArchiveMotion").Children.Remove(insertionLine);insertionLine=null;}
@@ -334,8 +341,22 @@ namespace Zhaoxi
             if (horizontalDrag)
             {
                 var content=(Grid)captured.Child;
-                content.Children[content.Children.Count-1].Visibility=Visibility.Collapsed;
-                for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=Transform.Identity;
+                var pocket=(Border)content.Children[content.Children.Count-1];
+                double width=pocket.Width;pocket.Width=0;
+                if(settle && SystemParameters.ClientAreaAnimation && width>0)
+                {
+                    pocket.BeginAnimation(FrameworkElement.WidthProperty,Ease(width,0,145));
+                    var glyph=((RowSwipeCue)pocket.Child).Glyph;
+                    double progress=glyph.Progress;glyph.Progress=0;
+                    glyph.BeginAnimation(SwipeGlyph.ProgressProperty,Ease(progress,0,145));
+                    double offset=pocket.HorizontalAlignment==HorizontalAlignment.Left ? width : -width;
+                    for(int i=0;i<content.Children.Count-1;i++)
+                    {
+                        var move=new TranslateTransform();content.Children[i].RenderTransform=move;
+                        move.BeginAnimation(TranslateTransform.XProperty,Ease(offset,0,145));
+                    }
+                }
+                else for(int i=0;i<content.Children.Count-1;i++) content.Children[i].RenderTransform=Transform.Identity;
                 horizontalDrag=false;
             }
             dragCandidate=null;dragging=false;

@@ -8,31 +8,15 @@ using System.Windows.Threading;
 
 namespace Zhaoxi
 {
-    internal sealed class ArchiveBox : FrameworkElement
+    internal sealed class ArchiveBox : SwipeGlyph
     {
-        internal static readonly DependencyProperty ProgressProperty=DependencyProperty.Register(
-            "Progress",typeof(double),typeof(ArchiveBox),new FrameworkPropertyMetadata(0.0,FrameworkPropertyMetadataOptions.AffectsRender));
-        internal double Progress {get{return (double)GetValue(ProgressProperty);}set{SetValue(ProgressProperty,value);}}
         private static readonly Brush Board=new SolidColorBrush(Color.FromRgb(171,185,149));
         private static readonly Brush Inside=new SolidColorBrush(Color.FromRgb(104,122,91));
         private static readonly Brush Paper=new SolidColorBrush(Color.FromRgb(255,249,230));
         private static readonly Pen Ink=new Pen(new SolidColorBrush(Color.FromRgb(71,89,62)),1.25);
         internal ArchiveBox(){Width=30;Height=29;IsHitTestVisible=false;}
-        internal bool Journal;
         protected override void OnRender(DrawingContext dc)
         {
-            if(Journal)
-            {
-                double t=Math.Min(1,Progress);
-                dc.DrawRoundedRectangle(Board,Ink,new Rect(9,5,15,20),2,2);
-                dc.DrawLine(Ink,new Point(12,6),new Point(12,24));
-                dc.PushTransform(new RotateTransform(-12*(1-t),14,15));
-                var slip=new Rect(2+t*10,9-t*2,11,12);
-                dc.DrawRoundedRectangle(Paper,Ink,slip,1,1);
-                dc.DrawLine(Ink,new Point(slip.X+2,slip.Y+4),new Point(slip.X+8,slip.Y+4));
-                dc.DrawLine(Ink,new Point(slip.X+2,slip.Y+7),new Point(slip.X+6,slip.Y+7));
-                dc.Pop();return;
-            }
             double open=Progress<=1 ? Math.Min(1,Progress*1.25) : 1-Math.Max(0,(Progress-1.55)/.45);
             open=Math.Max(0,open);
             double drop=Math.Max(0,Math.Min(1,(Progress-1)/.64));

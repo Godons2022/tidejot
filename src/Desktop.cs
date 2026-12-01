@@ -10,7 +10,7 @@ namespace Zhaoxi
         private const int StyleIndex = -16;
         private const int Child = 0x40000000;
         private const int Popup = unchecked((int)0x80000000);
-        private const uint KeepSize = 1, KeepOrder = 4, NoActivate = 16, FrameChanged = 32;
+        private const uint KeepSize = 1, KeepPosition = 2, KeepOrder = 4, NoActivate = 16, FrameChanged = 32, ShowWindow = 64;
         internal static readonly IntPtr Bottom = new IntPtr(1);
         internal static readonly IntPtr Topmost = new IntPtr(-1);
         internal static readonly IntPtr Normal = new IntPtr(-2);
@@ -86,13 +86,15 @@ namespace Zhaoxi
         {
             IntPtr parent = floating ? IntPtr.Zero : FindDesktop();
             int style = GetWindowLong(hwnd, StyleIndex);
+            bool wasDesktopChild=(style & Child)!=0;
+            if (!floating) SetWindowPos(hwnd, Normal, 0, 0, 0, 0, KeepSize | KeepPosition | NoActivate);
             if (parent != IntPtr.Zero)
             {
                 SetWindowLong(hwnd, StyleIndex, (style & ~Popup) | Child);
                 SetParent(hwnd, parent);
                 if (GetParent(hwnd) != parent) parent = IntPtr.Zero;
             }
-            if (parent == IntPtr.Zero)
+            if (parent == IntPtr.Zero && (GetWindowLong(hwnd,StyleIndex) & Child)!=0)
             {
                 SetParent(hwnd, IntPtr.Zero);
                 SetWindowLong(hwnd, StyleIndex, (style & ~Child) | Popup);
@@ -102,9 +104,22 @@ namespace Zhaoxi
             SetWindowLong(hwnd,extendedStyle,(GetWindowLong(hwnd,extendedStyle) | toolWindow) & ~appWindow);
             Point pos = new Point { X=x, Y=y };
             if (parent != IntPtr.Zero) ScreenToClient(parent, ref pos);
-            if (!floating) SetWindowPos(hwnd, Normal, 0, 0, 0, 0, 3 | NoActivate);
             IntPtr order = floating ? Topmost : (parent == IntPtr.Zero ? Bottom : IntPtr.Zero);
-            SetWindowPos(hwnd, order, pos.X, pos.Y, 0, 0, KeepSize | FrameChanged | NoActivate);
+            SetWindowPos(hwnd, order, pos.X, pos.Y, 0, 0, KeepSize | FrameChanged | NoActivate | (floating ? ShowWindow : 0));
+            if (wasDesktopChild!=(parent!=IntPtr.Zero)) RefreshAfterReparent(hwnd);
+        }
+
+        private static void RefreshAfterReparent(IntPtr hwnd)
+        {
+            // SetParent can leave WPF's old render surface attached. A real WM_SIZE
+            // makes it recreate the surface; invalidating the HWND alone does not.
+            Rect r;
+            if (!GetWindowRect(hwnd,out r)) return;
+            int width=r.Right-r.Left,height=r.Bottom-r.Top;
+            if (width<=0 || height<=0) return;
+            const uint flags=KeepPosition | KeepOrder | NoActivate;
+            if (SetWindowPos(hwnd,IntPtr.Zero,0,0,width+1,height,flags))
+                SetWindowPos(hwnd,IntPtr.Zero,0,0,width,height,flags);
         }
 
         internal static void Move(IntPtr hwnd, int x, int y)

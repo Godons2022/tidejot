@@ -41,7 +41,7 @@ namespace Zhaoxi
                 case "archive": drawing="M2,3 H16 V7 H2 Z M4,7 V15 H14 V7 M7,10 H11";break;
                 case "pen": drawing="M3,11 L11,3 Q12,2 13,3 L15,5 Q16,6 15,7 L7,15 L2,16 Z M10,5 L14,9";break;
                 case "exit": drawing="M8,2 H3 V16 H8 M7,9 H16 M12,5 L16,9 L12,13";break;
-                case "pin": drawing="M7,2 H14 L13,5 L13,9 L15,11 H4 L7,7 Z M9,11 L6,16";break;
+                case "pin": drawing="M5,2.5 Q5,1.5 6,1.5 H12 Q13,1.5 13,2.5 Q13,3.5 11.8,4 L11.8,7.2 Q11.8,8.1 13,9 L14,10 Q14.8,11.2 13.3,11.2 H4.7 Q3.2,11.2 4,10 L5,9 Q6.2,8.1 6.2,7.2 V4 Q5,3.5 5,2.5 Z M9,11.5 V16.8";break;
                 case "dawn": drawing="M1,13 H17 M3,16 H15 M5,12 A4,4 0 0 1 13,12 M9,2 V4 M2,6 L4,8 M16,6 L14,8";break;
                 case "sun": drawing="M5,9 A4,4 0 1 1 13,9 A4,4 0 1 1 5,9 M9,1 V3 M9,15 V17 M1,9 H3 M15,9 H17 M3,3 L4.5,4.5 M13.5,13.5 L15,15 M3,15 L4.5,13.5 M13.5,4.5 L15,3";break;
                 case "moon": drawing="M9.2,2 C5.2,2.1 2,5.4 2,9.3 C2,13.3 5.3,16.5 9.4,16.5 C12.8,16.5 15.7,14.1 16.5,11 C14,12.4 10.8,11.8 9,9.7 C7.2,7.5 7.2,4.4 9.2,2 Z";break;
@@ -166,7 +166,7 @@ namespace Zhaoxi
             line.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(26)});
             line.ColumnDefinitions.Add(new ColumnDefinition());
             line.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-            line.Children.Add(Icon(icon,14,Paint("#79715F")));
+            line.Children.Add(icon=="pin" ? PinIcon(15) : Icon(icon,14,Paint("#79715F")));
             var text=Label(label,13,Paint("#39392F"));text.TextTrimming=TextTrimming.CharacterEllipsis;Grid.SetColumn(text,1);line.Children.Add(text);
             if (trailing!=null){var tail=Label(trailing,11,Paint("#847969"));Grid.SetColumn(tail,2);line.Children.Add(tail);}
             var button=new Button {Content=line,Height=33,Padding=new Thickness(5,0,9,0),HorizontalContentAlignment=HorizontalAlignment.Stretch};
@@ -212,19 +212,20 @@ namespace Zhaoxi
             }
             mark();panel.Children.Add(track);
         }
-        private void More(bool atPointer=false)
+        private void ShowTrayMenu()
+        {
+            var panel=new StackPanel {Width=156};
+            panel.Children.Add(MenuAction(PinLabel,"pin",SwitchMode));
+            panel.Children.Add(MenuAction(book.Minimal ? "恢复基础模式" : "极简模式",book.Minimal ? "expand" : "minimal",()=>SetMinimal(!book.Minimal)));
+            AddLoginOption(panel);
+            panel.Children.Add(Rule());
+            panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));
+            ShowPanel(Btn("More"),panel,true,true,true);
+        }
+        private void More()
         {
             var panel=new StackPanel {Width=244};
             panel.Children.Add(ProductCard());
-            if (book.Minimal)
-            {
-                AddTransparency(panel);
-                panel.Children.Add(MenuAction("恢复基础模式","expand",()=>SetMinimal(false)));
-                panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
-                panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));
-                ShowPanel(Btn("RestoreMode"),panel,atPointer,true,atPointer);return;
-            }
-            if (atPointer) panel.Children.Add(MenuAction("极简模式","minimal",()=>SetMinimal(true)));
             if (undoAction!=null) panel.Children.Add(MenuAction(undoLabel,"restore",UndoLastChange,"Ctrl Z"));
             panel.Children.Add(Rule());
             Section(panel,"主题色");Options(panel,Themes.Select(t=>t.Name).ToArray(),Array.IndexOf(Themes,Palette),index=>{
@@ -236,15 +237,14 @@ namespace Zhaoxi
             AddTransparency(panel);
             panel.Children.Add(Rule());
             AddLoginOption(panel);
-            if (atPointer) panel.Children.Add(MenuAction(floating ? "回到桌面" : "置于应用上方","pin",SwitchMode));
             panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));
-            ShowPanel(Btn("More"),panel,atPointer,true,atPointer);
+            ShowPanel(Btn("More"),panel,false,true);
         }
         private void RowMenu(Note note,FrameworkElement anchor,bool pointer)
         {
             var panel=new StackPanel {Width=144};
             if (!note.Done) panel.Children.Add(MenuAction("编辑","pen",()=>BeginEdit(note),"F2"));
-            if (note.Idea) panel.Children.Add(MenuAction("移入手记","journal",()=>MoveToJournal(note)));
+            if (!note.Done || note.Idea) panel.Children.Add(MenuAction(note.Idea ? "移入手记" : "移入灵感",note.Idea ? "journal" : "spark",()=>TransferNote(note)));
             panel.Children.Add(MenuAction(note.Done ? (note.Idea ? "放回灵感" : "放回手记") : "归档",note.Done ? "restore" : "archive",()=>Mark(note), note.Done ? null : "中键"));
             panel.Children.Add(MenuAction("删除","trash",()=>DeleteNote(note)));
             ShowPanel(anchor,panel,pointer,false);
