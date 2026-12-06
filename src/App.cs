@@ -141,8 +141,8 @@ namespace Zhaoxi
             };
             WireMovement(); WirePages(); WireMinimalMode(); ApplyTheme();
             clock.Interval = TimeSpan.FromSeconds(20);
-            clock.Tick += delegate { UpdateDate(); if (visibleDay!=DateTime.Today) { visibleDay=DateTime.Today; if (ideas) PageChrome(); } NotifyToday(); };
-            clock.Start(); UpdateDate(); RefreshHint(); Render();
+            clock.Tick += delegate { if (visibleDay!=DateTime.Today) { visibleDay=DateTime.Today; UpdateDate(); if (ideas) PageChrome(); } ReleaseIdleSampler();NotifyToday(); };
+            clock.Start(); UpdateDate(); RefreshHint(); Render(); WireMonitor();
         }
 
         private void Ready(object sender, EventArgs e)

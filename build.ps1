@@ -1,4 +1,4 @@
-﻿param([string]$OutputDirectory)
+param([string]$OutputDirectory)
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319'
 if (!(Test-Path "$framework/csc.exe")) { $framework = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319' }

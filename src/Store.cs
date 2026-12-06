@@ -36,6 +36,9 @@ namespace Zhaoxi
         [DataMember] public bool Numbers;
         [DataMember(EmitDefaultValue=false)] public bool NoMarker;
         [DataMember(EmitDefaultValue=false)] public int Theme;
+        [DataMember(EmitDefaultValue=false)] public string MonitorFirst,MonitorSecond,WeatherCity;
+        [DataMember(EmitDefaultValue=false)] public bool HideWeather,HideMonitor;
+        [DataMember(EmitDefaultValue=false)] public int MonitorInterval;
         [DataMember(EmitDefaultValue=false)] public int Transparency;
         [DataMember(EmitDefaultValue=false)] public int WindowWidth;
         [DataMember(EmitDefaultValue=false)] public int WindowHeight;

@@ -235,6 +235,7 @@ namespace Zhaoxi
                 book.NoMarker=index==2;book.Numbers=index==1;Render();Changed();
             });
             AddTransparency(panel);
+            panel.Children.Add(MenuAction("系统与天气","sun",()=>MonitorSettings(Btn("More"))));
             panel.Children.Add(Rule());
             AddLoginOption(panel);
             panel.Children.Add(MenuAction("退出潮汐笺","exit",()=>Window.Close()));

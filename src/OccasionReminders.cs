@@ -13,6 +13,7 @@ namespace Zhaoxi
             Window.Dispatcher.BeginInvoke(new Action(()=>{
                 if(args.Reason==SessionSwitchReason.SessionLock)sessionLocked=true;
                 if(args.Reason==SessionSwitchReason.SessionUnlock){sessionLocked=false;NotifyToday();}
+                UpdateMonitorLayout();
             }));
         }
         private void PowerChanged(object sender,PowerModeChangedEventArgs args)

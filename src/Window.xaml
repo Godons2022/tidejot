@@ -4,6 +4,21 @@
         FontFamily="Microsoft YaHei UI" Foreground="#292820" FontSize="14" Background="#FAF7F1"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Ideal">
   <Window.Resources>
+    <Style x:Key="UsageCapsule" TargetType="ProgressBar">
+      <Setter Property="Height" Value="23"/>
+      <Setter Property="MinWidth" Value="96"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
+        <Grid>
+          <Border CornerRadius="12" Background="{DynamicResource TidePaper}" Opacity=".94"/>
+          <Border x:Name="PART_Track" Margin="1" CornerRadius="11" Background="{DynamicResource TideSurface}"/>
+          <Border x:Name="PART_Indicator" Margin="1" HorizontalAlignment="Left" CornerRadius="11"
+                  Background="{DynamicResource TideAccent}" Opacity=".28"/>
+          <Border CornerRadius="12" BorderThickness=".7" BorderBrush="{DynamicResource TideLine}"/>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Geometry x:Key="TideMark">M4,38 C13,38 18,32 22,24 C27,14 34,8 46,8 C50,8 55,9 59,12 C50,12 45,16 45,22 C45,26 48,28 52,27 C49,33 40,34 36,29 C33,25 34,20 37,17 C32,19 29,23 26,29 C22,37 15,42 4,42 Z M5,47 C16,48 22,43 30,39 C38,35 46,35 53,38 C47,38 43,40 39,43 C33,48 27,54 17,55 C12,55 8,53 5,51 Z</Geometry>
     <Style TargetType="Button">
       <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#39392F"/>
@@ -82,13 +97,35 @@
         <Grid.RenderTransform><TranslateTransform/></Grid.RenderTransform>
         <Grid.RowDefinitions><RowDefinition Height="88"/><RowDefinition Height="*"/><RowDefinition Height="54"/></Grid.RowDefinitions>
       <Grid Name="TodayHeader" Grid.Row="0">
-        <Image Name="Hills" Width="248" Height="80" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
+        <Image Name="Hills" Width="235" Height="78" Margin="0,0,78,0" HorizontalAlignment="Right" VerticalAlignment="Bottom" Stretch="Fill" IsHitTestVisible="False">
           <Image.OpacityMask><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Offset="0" Color="#00FFFFFF"/><GradientStop Offset=".22" Color="White"/><GradientStop Offset=".85" Color="White"/><GradientStop Offset="1" Color="#00FFFFFF"/></LinearGradientBrush></Image.OpacityMask>
         </Image>
         <StackPanel Margin="24,0,0,2" VerticalAlignment="Center" HorizontalAlignment="Left">
           <TextBlock Name="Heading" Text="潮汐笺" FontFamily="Noto Serif SC, SimSun" FontWeight="Bold" FontSize="35" LineStackingStrategy="BlockLineHeight" LineHeight="45" Foreground="#24221D"/>
           <TextBlock Name="DateLine" Margin="1,2,0,0" FontFamily="Noto Serif SC, SimSun" FontWeight="SemiBold" FontSize="13.5" Foreground="#484339"/>
         </StackPanel>
+        <Button Name="MonitorButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,7,12,0" Padding="5,4" ToolTip="系统与天气" AutomationProperties.Name="设置系统与天气">
+          <Grid>
+            <StackPanel Orientation="Horizontal" Margin="5,2" VerticalAlignment="Center">
+              <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="26"/></Grid.RowDefinitions>
+                <ProgressBar Name="UsageOne" Grid.ColumnSpan="2" Style="{StaticResource UsageCapsule}"/>
+                <ProgressBar Name="UsageTwo" Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource UsageCapsule}"/>
+                <TextBlock Name="MetricOne" Margin="8,0,0,0" FontSize="13" Foreground="{DynamicResource TideDeep}" VerticalAlignment="Center"/>
+                <TextBlock Name="MetricTwo" Margin="8,0,0,0" Grid.Row="1" FontSize="13" Foreground="{DynamicResource TideDeep}" VerticalAlignment="Center"/>
+                <TextBlock Name="ReadingOne" Grid.Column="1" Margin="4,0,8,0" TextAlignment="Right" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" FontFamily="Segoe UI" Foreground="{DynamicResource TideDeep}" Typography.NumeralAlignment="Tabular"/>
+                <TextBlock Name="ReadingTwo" Grid.Row="1" Grid.Column="1" Margin="4,0,8,0" TextAlignment="Right" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" FontFamily="Segoe UI" Foreground="{DynamicResource TideDeep}" Typography.NumeralAlignment="Tabular"/>
+              </Grid>
+              <Border Name="WeatherBlock" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource TideLine}" Padding="8,0,0,0" Margin="8,0,0,0" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <Path Name="SkyMark" Width="21" Height="21" Stretch="Uniform" Stroke="{DynamicResource TideAccent}" StrokeThickness="1.45" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+                  <TextBlock Name="WeatherReading" Margin="4,0,0,0" FontFamily="Georgia" FontSize="28" Foreground="{DynamicResource TideDeep}"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </Button>
       </Grid>
       <Border Name="ArchiveCover" Grid.Row="0" Height="78" VerticalAlignment="Top" Margin="17,3,17,0" CornerRadius="9" IsHitTestVisible="False" Visibility="Collapsed">
         <Border.Background>

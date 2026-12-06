@@ -30,7 +30,7 @@ namespace Zhaoxi
         {
             var p=Palette;
             var cover=new LinearGradientBrush(ThemeColor(p.Deep),ThemeColor(p.Accent),16);
-            Window.Resources["TideCover"]=cover;
+            Window.Resources["TideCover"]=cover;Window.Resources["TideDeep"]=Paint(p.Deep);Window.Resources["TideAccent"]=Paint(p.Accent);
             Window.Resources["TideSurface"]=Paint(p.Surface);
             Window.Resources["TidePaper"]=Paint(p.Paper);
             Window.Resources["TideLine"]=Paint(p.Line);
